@@ -12,9 +12,11 @@ import { createRun, isResumable, recordCopy, finishRecords, moveTo, syncRun, com
 import { USBTransport } from './usb.js?v=102';
 import { TEST_FRAME_MM, MAX_OFFSET_MM, clampOffset, shiftRaster } from './print-offset.js?v=1';
 import { describeBrowser, maskDeviceName, rememberAnswer, reportUrl, shouldAsk } from './feedback.js?v=1';
-import { LONG_LINK, MAX_LINK, createShareLink, isShareHash, readShareHash } from './share.js?v=1';
+import { FILE_LIMITS, LONG_LINK, MAX_LINK, cleanDesign, createShareLink, isShareHash, readShareHash } from './share.js?v=2';
+import { createBackup, isBackup, readBackup, restoreBackup } from './backup.js?v=1';
+import { QR_KINDS, buildQRContent, parseQRContent } from './qr-content.js?v=1';
 import { ICON_CATEGORIES, createIconElement, getIcon, searchIcons } from './icons.js?v=1';
-import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isM102Printer, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=135';
+import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isM102Printer, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getPrinterCompatibility, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=136';
 import {
   createTextElement,
   createImageElement,
@@ -87,9 +89,10 @@ import {
   isInches,
   toMm,
   formatLength,
+  formatFine,
   formatSize,
   inputStep,
-} from './units.js?v=2';
+} from './units.js?v=3';
 import {
   ZOOM,
   TEXT,
@@ -121,7 +124,7 @@ import {
   bindPositionInputs,
   bindAlignButtons,
   createBindingContext,
-} from './utils/bindings.js?v=103';
+} from './utils/bindings.js?v=104';
 import {
   configureErrorHandlers,
   safeAsync,
@@ -139,8 +142,6 @@ import {
 import {
   validateFontSize,
   validateImageScale,
-  validateWidth,
-  validateHeight,
   validateLabelWidth,
   validateLabelHeight,
   validateCopies,
@@ -154,7 +155,6 @@ import {
   validateImageFile,
   validateCSVFile,
   validateJSONFile,
-  validatePosition,
 } from './utils/validation.js?v=104';
 
 // DOM helpers
@@ -1330,6 +1330,36 @@ function updateUnitDisplay() {
   // The grid spacing box and the rulers are both expressed in the display unit
   applyGridSettings();
   drawRulers();
+
+  // So are the selected element's position and size
+  $('#prop-units').textContent = isInches(unit) ? 'inches' : 'mm';
+  for (const key of ['x', 'y', 'width', 'height']) $(`#prop-${key}`).step = isInches(unit) ? 0.05 : 0.5;
+  updatePropertiesPanel();
+}
+
+// ---------------------------------------------------------------------------
+// Where elements are and how big, in the display unit
+// ---------------------------------------------------------------------------
+
+// Room for the longest tape, and for parking something beside the label
+const MAX_ELEMENT_PX = LABEL.MAX_HEIGHT * 3 * PX_PER_MM;
+
+/** A canvas length as shown in the position and size boxes */
+function showElementLength(px) {
+  return formatFine(px / PX_PER_MM, getUnit());
+}
+
+/**
+ * Read a position or size box
+ * @param {string} key - x, y, width or height
+ * @param {string} typed - In the display unit
+ * @returns {number|null} Canvas pixels, null if it is not a number
+ */
+function readElementLength(key, typed) {
+  if (!Number.isFinite(parseFloat(typed))) return null;
+  const px = toMm(typed, getUnit()) * PX_PER_MM;
+  const least = { width: ELEMENT.MIN_WIDTH, height: ELEMENT.MIN_HEIGHT }[key] ?? -MAX_ELEMENT_PX;
+  return Math.max(least, Math.min(MAX_ELEMENT_PX, px));
 }
 
 /**
@@ -3229,15 +3259,15 @@ function currentPrinterName() {
   const definition = printerModel !== 'auto'
     ? getPrinterDefinition(printerModel)
     : getDetectedDefinition(state.transport?.getDeviceName?.() || '');
-  return definition?.name || 'unknown printer';
+  return definition?.name || null;
 }
 
 /** A report about the printer in use. Holds nothing of what is on the label */
-function printReportUrl(worked) {
+function printReportUrl(worked, unnamed = 'unknown printer') {
   const { density, feed, printerModel, offsetX, offsetY } = state.printSettings;
   const deviceName = state.transport?.getDeviceName?.() || '';
   const { width, height, round, continuous } = state.labelSize;
-  const model = currentPrinterName();
+  const model = currentPrinterName() || unnamed;
   return reportUrl(worked, {
     model,
     rows: [
@@ -3259,7 +3289,7 @@ let feedbackModel = null;
 
 /** After a first print, ask whether it came out right. Once per model */
 function askHowItPrinted() {
-  const model = currentPrinterName();
+  const model = currentPrinterName() || 'unknown printer';
   // Still being asked which printer this is: that comes first, and names it
   const namingPrinter = !$('#printer-model-prompt').classList.contains('hidden');
   if (feedbackModel || namingPrinter || !shouldAsk(model)) return;
@@ -3379,14 +3409,27 @@ async function openSharedLabel() {
     return;
   }
 
+  await offerDesign(design, 'link');
+}
+
+// What the question and the status bar say for each way a label arrives
+const ARRIVALS = {
+  link: { title: 'Open the shared label?', open: 'Open shared label', status: name => (name ? `Opened shared label "${name}"` : 'Opened a shared label') },
+  file: { title: 'Open the label in this file?', open: 'Open it', status: name => (name ? `Opened "${name}"` : 'Opened the label') },
+};
+
+/** Open a label that came from outside, asking first if it would replace one */
+async function offerDesign(design, from) {
   if (state.elements.length === 0 && state.templateData.length === 0) {
-    applySharedLabel(design);
+    openDesign(design, from);
     return;
   }
 
-  pendingShared = design;
+  pendingShared = { design, from };
   const { width, height } = design.labelSize;
   const count = design.elements.length;
+  $('#shared-title').textContent = ARRIVALS[from].title;
+  $('#shared-open').textContent = ARRIVALS[from].open;
   $('#shared-summary').textContent = [
     design.name, formatSize(width, height, getUnit()), `${count} element${count !== 1 ? 's' : ''}`,
   ].filter(Boolean).join(', ');
@@ -3399,18 +3442,141 @@ async function openSharedLabel() {
   }
 }
 
-function applySharedLabel(design) {
-  applyDesign(design, design.name || null);
+function openDesign(design, from) {
+  // What an unnamed label is called when it is exported
+  const name = design.name === 'Untitled Design' ? null : design.name || null;
+  applyDesign(design, name);
   zoomToFitIfNeeded();
   render();
-  setStatus(design.name ? `Opened shared label "${design.name}"` : 'Opened a shared label');
+  setStatus(ARRIVALS[from].status(name));
 }
 
 function closeSharedDialog(open) {
-  const design = pendingShared;
+  const pending = pendingShared;
   pendingShared = null;
   $('#shared-dialog').classList.add('hidden');
-  if (open && design) applySharedLabel(design);
+  if (open && pending) openDesign(pending.design, pending.from);
+}
+
+// ---------------------------------------------------------------------------
+// What a QR code says
+// ---------------------------------------------------------------------------
+
+// The code being filled in, and the form's answers for each kind, so changing
+// the kind and back loses nothing
+let qrForm = null;
+
+function showQRDialog() {
+  const element = getSelected();
+  if (element?.type !== 'qr') return;
+  const { kind, values } = parseQRContent(element.qrData);
+  qrForm = { id: element.id, kind, before: { kind, values }, answers: { [kind]: { ...values } } };
+  // The code every new element starts with is only there to be replaced
+  if (element.qrData === 'https://example.com') qrForm.answers = {};
+  renderQRForm();
+  $('#qr-dialog').classList.remove('hidden');
+  $('#qr-fields input, #qr-fields textarea')?.focus();
+}
+
+function closeQRDialog() {
+  qrForm = null;
+  $('#qr-dialog').classList.add('hidden');
+}
+
+function renderQRForm() {
+  const box = 'w-full mt-1 px-3 py-2 bg-white text-gray-900 text-base sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400';
+  $('#qr-kinds').innerHTML = QR_KINDS.map(({ id, name }) => `
+    <button type="button" role="radio" aria-checked="${id === qrForm.kind}" class="qr-kind" data-kind="${id}">${name}</button>`).join('');
+
+  const { fields } = QR_KINDS.find(({ id }) => id === qrForm.kind);
+  const answers = qrForm.answers[qrForm.kind] ||= {};
+  $('#qr-fields').innerHTML = fields.map(({ key, label, placeholder, inputMode, options, checkbox, multiline, optional }) => {
+    const id = `qr-field-${key}`;
+    if (checkbox) {
+      return `
+        <label class="flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" id="${id}" data-key="${key}" ${answers[key] ? 'checked' : ''}> ${label}
+        </label>`;
+    }
+    const attributes = `id="${id}" data-key="${key}" class="${box}"`;
+    let input;
+    if (options) {
+      input = `<select ${attributes}>${options.map(([value, name]) => `<option value="${value}" ${answers[key] === value ? 'selected' : ''}>${name}</option>`).join('')}</select>`;
+    } else if (multiline) {
+      input = `<textarea ${attributes} rows="3">${escapeHtml(answers[key])}</textarea>`;
+    } else {
+      input = `<input type="text" ${attributes} autocomplete="off" autocapitalize="off" spellcheck="false" ${inputMode ? `inputmode="${inputMode}"` : ''} placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(answers[key])}">`;
+    }
+    return `<div data-row="${key}"><label for="${id}" class="text-sm text-gray-700">${label}${optional ? ' <span class="text-gray-400">(optional)</span>' : ''}</label>${input}</div>`;
+  }).join('');
+  readQRForm();
+}
+
+/** Take in what the form says now */
+function readQRForm() {
+  const answers = qrForm.answers[qrForm.kind];
+  for (const input of $$('#qr-fields [data-key]')) {
+    answers[input.dataset.key] = input.type === 'checkbox' ? input.checked : input.value;
+  }
+  $('#qr-fields [data-row="password"]')?.classList.toggle('hidden', answers.security === 'nopass');
+  $('#qr-error').classList.add('hidden');
+}
+
+function applyQRForm() {
+  const { id, kind, answers, before } = qrForm;
+  const result = buildQRContent(kind, answers[kind]);
+  if (result.error) {
+    $('#qr-error').textContent = result.error;
+    $('#qr-error').classList.remove('hidden');
+    $(`#qr-field-${result.field}`).focus();
+    return;
+  }
+
+  saveHistory();
+  // A Wi-Fi label usually spells out the network and password beside the code.
+  // Text that says exactly what the old code said changes along with it
+  let texts = 0;
+  if (kind === 'wifi' && before.kind === 'wifi') {
+    for (const key of ['ssid', 'password']) {
+      const [from, to] = [before.values[key], answers.wifi[key]];
+      if (!from || !to || from === to) continue;
+      for (const element of state.elements.filter(el => el.type === 'text' && el.text === from)) {
+        modifyElement(element.id, { text: to });
+        texts++;
+      }
+    }
+  }
+  modifyElement(id, { qrData: result.content });
+  closeQRDialog();
+  if (state.mobile.propsOpen) populateMobileProps();
+  showToast(texts > 0 ? 'QR code and the text beside it updated' : 'QR code updated', 'success');
+}
+
+// ---------------------------------------------------------------------------
+// Which printers work
+// ---------------------------------------------------------------------------
+
+function showPrintersDialog() {
+  const printers = getPrinterCompatibility();
+  const row = ({ name, description, reports }) => `
+    <li class="flex items-start justify-between gap-3 py-2 border-b border-gray-100">
+      <div class="min-w-0">
+        <div class="text-sm font-medium text-gray-900">${escapeHtml(name)}</div>
+        <div class="text-xs text-gray-500">${escapeHtml(description)}</div>
+      </div>
+      <div class="flex-shrink-0 text-right text-xs">${reports.length > 0
+    ? reports.map(r => `<a href="${escapeHtml(r.link)}" target="_blank" rel="noopener" class="printer-confirmed">${escapeHtml(r.model)} over ${escapeHtml(r.connection)}</a>`).join('')
+    : '<span class="text-gray-400">No report yet</span>'}</div>
+    </li>`;
+  // Printers someone has used come first
+  const confirmed = printers.filter(p => p.reports.length > 0);
+  const waiting = printers.filter(p => p.reports.length === 0);
+  const section = (title, list) => (list.length > 0
+    ? `<h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mt-4 first:mt-0">${title}</h4><ul>${list.map(row).join('')}</ul>`
+    : '');
+  $('#printers-list').innerHTML = section('Confirmed', confirmed) + section('Built in, not confirmed yet', waiting);
+  $('#printers-report').href = printReportUrl(true, '(your printer model)');
+  $('#printers-dialog').classList.remove('hidden');
 }
 
 // ---------------------------------------------------------------------------
@@ -4193,10 +4359,10 @@ function updatePropertiesPanel() {
   $('#props-content').classList.remove('hidden');
 
   // Update common properties
-  $('#prop-x').value = Math.round(element.x);
-  $('#prop-y').value = Math.round(element.y);
-  $('#prop-width').value = Math.round(element.width);
-  $('#prop-height').value = Math.round(element.height);
+  $('#prop-x').value = showElementLength(element.x);
+  $('#prop-y').value = showElementLength(element.y);
+  $('#prop-width').value = showElementLength(element.width);
+  $('#prop-height').value = showElementLength(element.height);
   $('#prop-rotation').value = Math.round(element.rotation || 0);
 
   // Update layer number (1-indexed for display, position in array determines z-order)
@@ -6333,12 +6499,15 @@ function addTextElement() {
 
 /**
  * Add a new image element
+ * @param {File} file
+ * @param {Object|null} center - Where its middle goes, or null for the middle of the label
  */
-async function addImageElement(file) {
+async function addImageElement(file, center = null) {
   // Validate file at function boundary
   const validation = validateImageFile(file);
   if (!validation.valid) {
     setStatus(validation.error);
+    showToast(validation.error, 'error', 4000);
     return;
   }
 
@@ -6359,8 +6528,8 @@ async function addImageElement(file) {
     const scaledH = height * scale;
 
     const element = createImageElement(dataUrl, {
-      x: (dims.width - scaledW) / 2,
-      y: (dims.height - scaledH) / 2,
+      x: (center?.x ?? dims.width / 2) - scaledW / 2,
+      y: (center?.y ?? dims.height / 2) - scaledH / 2,
       width: scaledW,
       height: scaledH,
       naturalWidth: width,
@@ -6807,22 +6976,22 @@ function showLoadDialog() {
         badges.push('<span class="px-1.5 py-0.5 text-xs bg-purple-100 text-purple-700 rounded">Template</span>');
       }
       if (d.templateDataCount > 0) {
-        badges.push(`<span class="px-1.5 py-0.5 text-xs bg-green-100 text-green-700 rounded">${d.templateDataCount} records</span>`);
+        badges.push(`<span class="px-1.5 py-0.5 text-xs bg-green-100 text-green-700 rounded">${Number(d.templateDataCount)} records</span>`);
       }
       if (d.isMultiLabel) {
-        badges.push(`<span class="px-1.5 py-0.5 text-xs bg-orange-100 text-orange-700 rounded">${d.multiLabel.labelsAcross}-up</span>`);
+        badges.push(`<span class="px-1.5 py-0.5 text-xs bg-orange-100 text-orange-700 rounded">${Number(d.multiLabel.labelsAcross)}-up</span>`);
       }
 
       const badgeHtml = badges.length > 0 ? `<div class="flex gap-1 mt-1">${badges.join('')}</div>` : '';
 
       return `
-        <div class="design-item flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg cursor-pointer border border-gray-100 mb-2" data-name="${d.name}">
-          <div class="flex-1">
-            <div class="font-medium text-sm text-gray-900">${d.name}</div>
-            <div class="text-xs text-gray-400">${d.labelSize.width}x${d.labelSize.height}mm · ${d.elementCount} elements</div>
+        <div class="design-item flex items-center justify-between p-3 hover:bg-gray-50 rounded-lg cursor-pointer border border-gray-100 mb-2" data-name="${escapeHtml(d.name)}">
+          <div class="flex-1 min-w-0">
+            <div class="font-medium text-sm text-gray-900 break-words">${escapeHtml(d.name)}</div>
+            <div class="text-xs text-gray-400">${formatSize(d.labelSize.width, d.labelSize.height, getUnit())} · ${d.elementCount} element${d.elementCount !== 1 ? 's' : ''}</div>
             ${badgeHtml}
           </div>
-          <button class="delete-design text-red-500 hover:text-red-700 text-xs px-2 py-1 ml-2" data-name="${d.name}">Delete</button>
+          <button class="delete-design text-red-500 hover:text-red-700 text-xs px-2 py-1 ml-2" data-name="${escapeHtml(d.name)}">Delete</button>
         </div>
       `;
     }).join('');
@@ -6866,7 +7035,7 @@ function handleExport() {
 
   // Build export data
   const exportData = {
-    name: 'Untitled Design',
+    name: state.currentDesignName || 'Untitled Design',
     version: 3, // Version 3 includes multi-label support
     elements: state.elements,
     labelSize: state.labelSize,
@@ -6994,80 +7163,239 @@ function handleExportPNG() {
   }, 'image/png');
 }
 
-/**
- * Import design from file
- */
-function handleImportFile(file) {
-  // Validate file at function boundary
-  const validation = validateJSONFile(file);
+/** Read a design or a backup chosen or dropped by the user */
+async function handleImportFile(file, { ask = false } = {}) {
+  const validation = validateJSONFile(file, 50);
   if (!validation.valid) {
-    setStatus(validation.error);
+    showToast(validation.error, 'error', 4000);
     return;
   }
 
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const data = JSON.parse(e.target.result);
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (error) {
+    logError(error, 'importDesign', ErrorLevel.WARNING);
+    showToast(`${file.name} is not a LabelForge file`, 'error', 4000);
+    return;
+  }
 
-      // Validate the data
-      if (!data.elements || !Array.isArray(data.elements)) {
-        throw new Error('Invalid design file: missing elements');
-      }
+  if (isBackup(data)) {
+    hideLoadDialog();
+    showRestoreDialog(data);
+    return;
+  }
 
-      // Load the design
-      state.elements = data.elements;
+  const design = cleanDesign(data, FILE_LIMITS);
+  if (!design) {
+    showToast(`There is no label in ${file.name}`, 'error', 4000);
+    return;
+  }
 
-      // Load label size if present
-      if (data.labelSize) {
-        state.labelSize = data.labelSize;
-        // Update the label size dropdown
-        const sizeKey = data.labelSize.round
-          ? `${data.labelSize.width}mm Round`
-          : `${data.labelSize.width}x${data.labelSize.height}`;
-        const select = $('#label-size');
-        if (LABEL_SIZES[sizeKey]) {
-          select.value = sizeKey;
-          $('#custom-size').classList.add('hidden');
-        } else {
-          select.value = 'custom';
-          $('#custom-size').classList.remove('hidden');
-          $('#custom-width').value = data.labelSize.width;
-          $('#custom-height').value = data.labelSize.height;
-        }
-      }
+  hideLoadDialog();
+  if (ask) {
+    await offerDesign(design, 'file');
+  } else {
+    openDesign(design, 'file');
+  }
+}
 
-      // Load template data if present
-      if (data.templateData && Array.isArray(data.templateData)) {
-        state.templateData = data.templateData;
-        state.selectedRecords = data.templateData.map((_, i) => i); // Select all by default
-      }
+// ---------------------------------------------------------------------------
+// Back up and restore
+// ---------------------------------------------------------------------------
 
-      // Clear selection and update renderer
-      state.selectedIds = [];
-      state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, state.labelSize.round || false);
-      state.renderer.clearCache();
-      resetHistory();
-      updatePrintSize();
-      updateToolbarState();
-      updatePropertiesPanel();
+function saveBackup() {
+  const { json, designs } = createBackup({ ...buildDesignData(), name: state.currentDesignName });
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `labelforge-backup-${new Date().toLocaleDateString('sv')}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`Backed up ${designs} label${designs !== 1 ? 's' : ''} and your settings`, 'success', 4000);
+}
 
-      // Detect template fields from elements
-      detectTemplateFields();
+// The backup the restore dialog is about
+let pendingBackup = null;
 
-      render();
-      hideLoadDialog();
+function showRestoreDialog(data) {
+  let backup;
+  try {
+    backup = readBackup(data);
+  } catch (error) {
+    logError(error, 'readBackup', ErrorLevel.WARNING);
+    showToast(error.message, 'error', 5000);
+    return;
+  }
 
-      const name = data.name || 'Imported design';
-      state.currentDesignName = name;
-      updateMobileLabelName();
-      setStatus(`Imported: ${name}`);
-    } catch (err) {
-      logError(err, 'importDesign');
-      setStatus(`Import failed: ${err.message}`);
+  const count = (n, word) => (n > 0 ? `${n} ${word}${n !== 1 ? 's' : ''}` : null);
+  const parts = [
+    count(backup.designs.length, 'label'),
+    count(backup.printers.length, 'printer') && `${count(backup.printers.length, 'printer')} you set up`,
+    count(backup.presets.length, 'roll preset'),
+    backup.series && 'your numbering',
+  ].filter(Boolean);
+  const hasSettings = Object.keys(backup.settings).length > 0;
+  if (parts.length === 0 && !hasSettings) {
+    showToast('There is nothing in this backup', 'warning', 4000);
+    return;
+  }
+
+  pendingBackup = backup;
+  $('#restore-title').textContent = 'Restore this backup?';
+  $('#restore-summary').textContent = [
+    backup.createdAt && `Made ${backup.createdAt.toLocaleDateString(undefined, { dateStyle: 'medium' })}.`,
+    parts.length > 0 ? `Holds ${parts.join(', ')}.` : 'Holds only settings.',
+    backup.unreadable > 0 && `${count(backup.unreadable, 'damaged part')} will be left out.`,
+  ].filter(Boolean).join(' ');
+  $('#restore-options').classList.remove('hidden');
+  $('#restore-settings-row').classList.toggle('hidden', !hasSettings);
+  // On a new computer there is nothing to lose. On a used one the printer
+  // settings here are likely the right ones
+  $('#restore-settings').checked = !safeStorageGet('phomymo_print_settings');
+  $('#restore-start').classList.remove('hidden');
+  $('#restore-cancel').textContent = 'Cancel';
+  $('#restore-dialog').classList.remove('hidden');
+}
+
+function startRestore() {
+  let added;
+  try {
+    added = restoreBackup(pendingBackup, { withSettings: $('#restore-settings').checked });
+  } catch (error) {
+    logError(error, 'restoreBackup', ErrorLevel.WARNING);
+    showToast(error.message, 'error', 6000);
+    return;
+  }
+  pendingBackup = null;
+
+  const { designs, renamed } = added;
+  $('#restore-title').textContent = 'Backup restored';
+  $('#restore-summary').textContent = [
+    designs > 0
+      ? `Added ${designs} label${designs !== 1 ? 's' : ''}. You will find ${designs !== 1 ? 'them' : 'it'} under Load.`
+      : 'You already had every label in it.',
+    renamed > 0 && `${renamed} had the same name as a different label here, so "(restored)" was added to the name.`,
+  ].filter(Boolean).join(' ');
+  $('#restore-options').classList.add('hidden');
+  $('#restore-start').classList.add('hidden');
+  $('#restore-cancel').textContent = 'Done';
+}
+
+/** Settings are read when the page opens, so a finished restore reloads it */
+async function closeRestoreDialog() {
+  const finished = $('#restore-start').classList.contains('hidden');
+  pendingBackup = null;
+  if (finished) {
+    await flushDraft();
+    location.reload();
+    return;
+  }
+  $('#restore-dialog').classList.add('hidden');
+}
+
+// ---------------------------------------------------------------------------
+// Files dropped on the page
+// ---------------------------------------------------------------------------
+
+/** The dialog in front, if there is one a drop should not reach behind */
+function blockingDialog(table = null) {
+  // These are where the file would be opened from anyway, or only say hello
+  const open = ['load-dialog', 'info-dialog', table && 'template-data-dialog'];
+  return [...$$('body > .fixed.inset-0')].find(el => el.getClientRects().length > 0 && !open.includes(el.id));
+}
+
+const isPicture = file => file.type.startsWith('image/') || file.type === 'application/pdf';
+const hasExtension = (file, ...extensions) => extensions.some(ext => file.name.toLowerCase().endsWith(ext));
+
+async function handleDroppedFiles(files, at) {
+  const pictures = files.filter(isPicture);
+  const design = files.find(file => file.type === 'application/json' || hasExtension(file, '.json'));
+  const table = files.find(file => file.type === 'text/csv' || hasExtension(file, '.csv'));
+
+  if (blockingDialog(!design && table)) {
+    showToast('Close this window first, then drop the file again', 'warning', 4000);
+    return;
+  }
+  hideInfoDialog();
+  hideLoadDialog();
+
+  if (design) {
+    await handleImportFile(design, { ask: true });
+  } else if (table) {
+    await dropCSV(table);
+  } else if (pictures.length > 0) {
+    // Several at once are fanned out, so each can be picked up
+    for (const [i, picture] of pictures.entries()) {
+      await addImageElement(picture, at && { x: at.x + i * 16, y: at.y + i * 16 });
     }
+  } else {
+    showToast('Drop a picture, a PDF, a CSV or a saved label', 'warning', 4000);
+  }
+}
+
+/** Fill the label's fields from a table, or say what the label needs first */
+async function dropCSV(file) {
+  const validation = validateCSVFile(file);
+  if (!validation.valid) {
+    showToast(validation.error, 'error', 4000);
+    return;
+  }
+  const text = await file.text();
+  const columns = parseCSV(text).headers.filter(Boolean);
+  const fields = state.templateFields.map(field => field.toLowerCase());
+  if (columns.length === 0) {
+    showToast(`${file.name} is empty`, 'warning', 4000);
+    return;
+  }
+  if (!columns.some(column => fields.includes(column.toLowerCase()))) {
+    const some = columns.slice(0, 3).map(column => `{{${column}}}`).join(', ');
+    showToast(`Nothing on this label uses the columns in ${file.name}. Type ${some} into a text, then drop it again.`, 'warning', 9000);
+    return;
+  }
+  const rows = state.templateData.length;
+  if (rows > 0 && !confirm(`Replace the ${rows} row${rows !== 1 ? 's' : ''} of data this label has now?`)) return;
+  importCSVData(text);
+  showToast(`${state.templateData.length} rows from ${file.name}`, 'success', 3000);
+}
+
+function initFileDrop() {
+  const overlay = $('#drop-overlay');
+  // Moving over a child leaves the parent, so count instead of trusting either
+  let depth = 0;
+  const carriesFiles = e => e.dataTransfer?.types.includes('Files');
+  const setOverlay = (visible) => {
+    if (!visible) depth = 0;
+    overlay.classList.toggle('hidden', !visible);
   };
-  reader.readAsText(file);
+
+  window.addEventListener('dragenter', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    if (++depth === 1 && !blockingDialog(true)) setOverlay(true);
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (carriesFiles(e) && --depth <= 0) setOverlay(false);
+  });
+  // Without this the browser leaves the page to show the file
+  window.addEventListener('dragover', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  window.addEventListener('drop', (e) => {
+    if (!carriesFiles(e)) return;
+    e.preventDefault();
+    setOverlay(false);
+    const files = [...e.dataTransfer.files];
+    if (files.length === 0) return;
+    const { width, height } = state.renderer.getSingleLabelDimensions();
+    const at = getCanvasPos(e);
+    const onLabel = !state.multiLabel.enabled && at.x >= 0 && at.y >= 0 && at.x <= width && at.y <= height;
+    handleDroppedFiles(files, onLabel ? at : null);
+  });
 }
 
 /**
@@ -7637,7 +7965,7 @@ function checkCompatibility() {
           <!-- Supported Printers (compact) -->
           <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Supported Printers</p>
-            <p class="text-xs text-gray-700">P12, A30, M02-M260, M04S, T02, D30-D110, Q30/Q30S, PM-241</p>
+            <p class="text-xs text-gray-700">P12, A30, T02, M02 to M260, D30 to D110, Q30, PM-241</p>
           </div>
 
           <!-- Action Button -->
@@ -7731,6 +8059,14 @@ function initMobileUI() {
   $('#mobile-share-btn')?.addEventListener('click', () => {
     closeMobileMenu();
     showShareDialog();
+  });
+  $('#mobile-backup-btn')?.addEventListener('click', () => {
+    closeMobileMenu();
+    saveBackup();
+  });
+  $('#mobile-printers-btn')?.addEventListener('click', () => {
+    closeMobileMenu();
+    showPrintersDialog();
   });
   $('#mobile-add-icon')?.addEventListener('click', showIconDialog);
   $('#mobile-undo-btn')?.addEventListener('click', () => undo());
@@ -8199,7 +8535,7 @@ function populateMobileProps() {
             ${fieldDropdownHtml('mobile-prop-value')}
           </div>
         </div>
-        <input type="text" id="mobile-prop-value" class="prop-input" value="${escapeHtml(selected.value || selected.barcodeData || '')}">
+        <input type="text" id="mobile-prop-value" class="prop-input" value="${escapeHtml(selected.barcodeData || '')}">
       </div>
       <div class="prop-group">
         <div class="prop-label">Format</div>
@@ -8243,7 +8579,8 @@ function populateMobileProps() {
             ${fieldDropdownHtml('mobile-prop-value')}
           </div>
         </div>
-        <textarea id="mobile-prop-value" class="prop-input" rows="3">${escapeHtml(selected.value || selected.qrData || '')}</textarea>
+        <textarea id="mobile-prop-value" class="prop-input" rows="3">${escapeHtml(selected.qrData || '')}</textarea>
+        <button id="mobile-qr-helper" class="mt-2 w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-700 active:bg-gray-100">Wi-Fi, contact, phone and more</button>
       </div>
     `;
   } else if (selected.type === 'shape') {
@@ -8334,16 +8671,16 @@ function populateMobileProps() {
   // Position/Size/Rotation section (collapsible, at bottom)
   html += `
     <div class="border-t border-gray-200 pt-4 mt-4">
-      <div class="prop-label text-gray-400 mb-3">Position & Size</div>
+      <div class="prop-label text-gray-400 mb-3">Position &amp; Size (${getUnit()})</div>
       <div class="prop-group">
         <div class="prop-row">
           <div class="flex-1">
             <label class="text-xs text-gray-500">X</label>
-            <input type="number" id="mobile-prop-x" class="prop-input" value="${Math.round(selected.x)}">
+            <input type="number" id="mobile-prop-x" class="prop-input" value="${showElementLength(selected.x)}" step="${isInches(getUnit()) ? 0.05 : 0.5}">
           </div>
           <div class="flex-1">
             <label class="text-xs text-gray-500">Y</label>
-            <input type="number" id="mobile-prop-y" class="prop-input" value="${Math.round(selected.y)}">
+            <input type="number" id="mobile-prop-y" class="prop-input" value="${showElementLength(selected.y)}" step="${isInches(getUnit()) ? 0.05 : 0.5}">
           </div>
         </div>
       </div>
@@ -8351,11 +8688,11 @@ function populateMobileProps() {
         <div class="prop-row">
           <div class="flex-1">
             <label class="text-xs text-gray-500">Width</label>
-            <input type="number" id="mobile-prop-width" class="prop-input" value="${Math.round(selected.width)}">
+            <input type="number" id="mobile-prop-width" class="prop-input" value="${showElementLength(selected.width)}" step="${isInches(getUnit()) ? 0.05 : 0.5}">
           </div>
           <div class="flex-1">
             <label class="text-xs text-gray-500">Height</label>
-            <input type="number" id="mobile-prop-height" class="prop-input" value="${Math.round(selected.height)}">
+            <input type="number" id="mobile-prop-height" class="prop-input" value="${showElementLength(selected.height)}" step="${isInches(getUnit()) ? 0.05 : 0.5}">
           </div>
         </div>
       </div>
@@ -8407,10 +8744,13 @@ function wireUpMobilePropHandlers(element) {
   };
 
   // Position and size
-  $('#mobile-prop-x')?.addEventListener('change', (e) => updateProp('x', parseFloat(e.target.value)));
-  $('#mobile-prop-y')?.addEventListener('change', (e) => updateProp('y', parseFloat(e.target.value)));
-  $('#mobile-prop-width')?.addEventListener('change', (e) => updateProp('width', parseFloat(e.target.value)));
-  $('#mobile-prop-height')?.addEventListener('change', (e) => updateProp('height', parseFloat(e.target.value)));
+        for (const key of ['x', 'y', 'width', 'height']) {
+    $(`#mobile-prop-${key}`)?.addEventListener('change', (e) => {
+      const px = readElementLength(key, e.target.value);
+      if (px !== null) updateProp(key, px);
+      e.target.value = showElementLength(element[key]);
+    });
+  }
   $('#mobile-prop-rotation')?.addEventListener('change', (e) => updateProp('rotation', parseFloat(e.target.value)));
 
   // Text properties - use live update for typing, save history on blur
@@ -8508,6 +8848,8 @@ function wireUpMobilePropHandlers(element) {
   });
   $('#mobile-prop-textFontSize')?.addEventListener('change', (e) => updateProp('textFontSize', parseInt(e.target.value) || 12));
   $('#mobile-prop-textBold')?.addEventListener('change', (e) => updateProp('textBold', e.target.checked));
+
+  $('#mobile-qr-helper')?.addEventListener('click', showQRDialog);
 
   // Mobile field insertion buttons
   $$('.mobile-field-btn').forEach(btn => {
@@ -8839,13 +9181,13 @@ function initPrinterDefsManager() {
 
       row.innerHTML = `
         <div class="flex-1 min-w-0">
-          <div class="text-sm font-medium text-gray-800 truncate">${def.name}${badge}</div>
-          <div class="text-xs text-gray-400 truncate">${def.description || def.protocol}</div>
+          <div class="text-sm font-medium text-gray-800 truncate">${escapeHtml(def.name)}${badge}</div>
+          <div class="text-xs text-gray-400 truncate">${escapeHtml(def.description || def.protocol)}</div>
         </div>
         <div class="flex gap-1 ml-2 shrink-0">
-          <button class="pdef-edit-btn text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded" data-id="${def.id}">Edit</button>
-          ${isUserCreated ? `<button class="pdef-delete-btn text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded" data-id="${def.id}">Delete</button>` : ''}
-          ${isCustomized ? `<button class="pdef-reset-btn text-xs px-2 py-1 text-amber-600 hover:bg-amber-50 rounded" data-id="${def.id}">Reset</button>` : ''}
+          <button class="pdef-edit-btn text-xs px-2 py-1 text-blue-600 hover:bg-blue-50 rounded" data-id="${escapeHtml(def.id)}">Edit</button>
+          ${isUserCreated ? `<button class="pdef-delete-btn text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded" data-id="${escapeHtml(def.id)}">Delete</button>` : ''}
+          ${isCustomized ? `<button class="pdef-reset-btn text-xs px-2 py-1 text-amber-600 hover:bg-amber-50 rounded" data-id="${escapeHtml(def.id)}">Reset</button>` : ''}
         </div>
       `;
       list.appendChild(row);
@@ -9469,13 +9811,51 @@ function init() {
   $('#shared-keep').addEventListener('click', () => closeSharedDialog(false));
   window.addEventListener('sharedlabel', openSharedLabel);
 
-  // A click beside either dialog closes it, and so does Escape
-  for (const dialog of [$('#icon-dialog'), $('#share-dialog')]) {
+  // What a QR code says
+  $('#qr-helper').addEventListener('click', showQRDialog);
+  $('#qr-close').addEventListener('click', closeQRDialog);
+  $('#qr-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    applyQRForm();
+  });
+  $('#qr-fields').addEventListener('input', readQRForm);
+  $('#qr-kinds').addEventListener('click', (e) => {
+    const choice = e.target.closest('[data-kind]');
+    if (!choice) return;
+    qrForm.kind = choice.dataset.kind;
+    renderQRForm();
+    $(`#qr-kinds [data-kind="${qrForm.kind}"]`).focus();
+  });
+
+  // Which printers work
+  $('#info-printers').addEventListener('click', showPrintersDialog);
+  $('#printers-close').addEventListener('click', () => $('#printers-dialog').classList.add('hidden'));
+
+  // Back up and restore
+  $('#backup-btn').addEventListener('click', () => {
+    $('#export-dropdown').classList.add('hidden');
+    saveBackup();
+  });
+  $('#load-backup').addEventListener('click', saveBackup);
+  $('#restore-start').addEventListener('click', startRestore);
+  $('#restore-cancel').addEventListener('click', closeRestoreDialog);
+
+  initFileDrop();
+
+  // A click beside any of these closes it, and so does Escape. Not a click
+  // beside the QR form: that would throw away what was typed
+  const hide = dialog => () => dialog.classList.add('hidden');
+  for (const [dialog, close, onBackdrop] of [
+    [$('#icon-dialog'), hide($('#icon-dialog')), true],
+    [$('#share-dialog'), hide($('#share-dialog')), true],
+    [$('#printers-dialog'), hide($('#printers-dialog')), true],
+    [$('#qr-dialog'), closeQRDialog, false],
+  ]) {
     dialog.addEventListener('click', (e) => {
-      if (e.target === dialog) dialog.classList.add('hidden');
+      if (onBackdrop && e.target === dialog) close();
     });
     dialog.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') dialog.classList.add('hidden');
+      if (e.key === 'Escape') close();
     });
   }
 
@@ -9703,8 +10083,9 @@ function init() {
     height: '#prop-height',
     rotation: '#prop-rotation',
   }, createBindingContext(state, getSelected, modifyElement), {
-    minWidth: ELEMENT.MIN_WIDTH,
-    minHeight: ELEMENT.MIN_HEIGHT,
+    readLength: readElementLength,
+    beforeChange: saveHistory,
+    onInvalid: updatePropertiesPanel,
   });
 
   // Properties panel - text

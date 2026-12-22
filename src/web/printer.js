@@ -16,6 +16,7 @@ import { STORAGE_KEYS } from './constants.js?v=106';
 let _allDefinitions = [];
 // Built-in definitions loaded from printers.json
 let _builtinDefinitions = [];
+let _reports = [];
 // Whether definitions have been loaded
 let _loaded = false;
 
@@ -28,6 +29,7 @@ export async function loadPrinterDefinitions() {
     const resp = await fetch('./printers.json');
     const json = await resp.json();
     _builtinDefinitions = json.printers || [];
+    _reports = json.reports || [];
   } catch (e) {
     console.error('Failed to load printers.json:', e);
     _builtinDefinitions = [];
@@ -47,6 +49,16 @@ export function getAllPrinterDefinitions() {
     return [];
   }
   return _allDefinitions;
+}
+
+/**
+ * The printers this app ships with, each with the reports of people who have
+ * printed on one. The user's own definitions are left out: a report says
+ * nothing about those.
+ * @returns {Array} - Definitions, each with `reports`: [{ model, connection, link }]
+ */
+export function getPrinterCompatibility() {
+  return _builtinDefinitions.map(def => ({ ...def, reports: _reports.filter(r => r.printer === def.id) }));
 }
 
 /**

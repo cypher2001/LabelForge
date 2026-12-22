@@ -7,6 +7,8 @@ const CH = '11-align';
  * Add n text elements at deliberately ragged positions and differing widths,
  * set through the properties panel so the starting geometry is exact.
  */
+// Canvas pixels, 8 to the mm. The boxes take mm
+const PX = 8;
 const LAYOUT = [
   { x: 10, y: 5, w: 40 },
   { x: 100, y: 40, w: 20 },
@@ -28,7 +30,7 @@ async function addTextElements(page, n: number) {
     for (const [sel, value] of [
       ['#prop-x', LAYOUT[i].x], ['#prop-y', LAYOUT[i].y], ['#prop-width', LAYOUT[i].w],
     ] as [string, number][]) {
-      await page.locator(sel).fill(String(value));
+      await page.locator(sel).fill(String(value / PX));
       await page.locator(sel).dispatchEvent('change');
       await page.waitForTimeout(100);
     }
@@ -68,8 +70,8 @@ async function elementBoxes(page): Promise<{ x: number; w: number }[]> {
     await page.locator('.element-list-item').nth(i).click();
     await page.waitForTimeout(150);
     boxes.push({
-      x: Number(await page.locator('#prop-x').inputValue()),
-      w: Number(await page.locator('#prop-width').inputValue()),
+      x: PX * Number(await page.locator('#prop-x').inputValue()),
+      w: PX * Number(await page.locator('#prop-width').inputValue()),
     });
   }
   return boxes;

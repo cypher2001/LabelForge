@@ -283,7 +283,9 @@ alt="Barcode added" />
 </figure>
 <h3 id="qr-codes">QR Codes</h3>
 <p>Click <strong>QR</strong> to add a QR code. Enter any text or URL in
-the properties panel.</p>
+the properties panel, or click <strong>Wi-Fi, contact, phone and
+more</strong> to fill in a form instead. See <a
+href="#qr-code-properties">QR Code Properties</a>.</p>
 <figure>
 <img src="screenshots/02-adding-elements/03-qr-element-added.png"
 alt="QR code added" />
@@ -305,7 +307,8 @@ alt="Rectangle added" />
 <h3 id="images">Images</h3>
 <p>Click <strong>Image</strong> to import a picture from your device.
 Images can be scaled and dithered for thermal printing. You can also
-paste one from the clipboard with Ctrl/Cmd+V.</p>
+paste one from the clipboard with Ctrl/Cmd+V, or <a
+href="#dragging-files-in">drag a file in</a>.</p>
 <figure>
 <img src="screenshots/02-adding-elements/06-image-element-added.png"
 alt="Image added" />
@@ -370,8 +373,63 @@ alt="Barcode modified" />
 <figcaption aria-hidden="true">Barcode modified</figcaption>
 </figure>
 <h3 id="qr-code-properties">QR Code Properties</h3>
-<p>Enter the data to encode. The QR code auto-sizes based on content
-length.</p>
+<p>Enter the data to encode. The more it holds, the finer the pattern,
+so keep it short on a small label.</p>
+<p>Click <strong>Wi-Fi, contact, phone and more</strong> for a form that
+writes the code for you:</p>
+<figure>
+<img src="screenshots/29-qr-helper/01-wifi.png"
+alt="The QR code form" />
+<figcaption aria-hidden="true">The QR code form</figcaption>
+</figure>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 79%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Kind</th>
+<th>What scanning it does</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Link</td>
+<td>Opens a web address. <code>https://</code> is added if you leave it
+out</td>
+</tr>
+<tr class="even">
+<td>Wi-Fi</td>
+<td>Joins the network. Type the name and password exactly as they
+are</td>
+</tr>
+<tr class="odd">
+<td>Contact</td>
+<td>Offers to save a name, company, phone, email and website</td>
+</tr>
+<tr class="even">
+<td>Phone</td>
+<td>Offers to call the number</td>
+</tr>
+<tr class="odd">
+<td>Email</td>
+<td>Starts an email, with a subject and message if you add them</td>
+</tr>
+<tr class="even">
+<td>Text</td>
+<td>Shows the text</td>
+</tr>
+</tbody>
+</table>
+<p>Open the form again on an existing code to change it. If the label
+also spells out the Wi-Fi name or password as text, that text changes
+along with the code. <a href="#templates-and-batch-printing">Template
+fields</a> such as <code>{{Name}}</code> work in every box, except that
+the values they are filled with go in as they are: a Wi-Fi name or
+password containing <code>;</code> <code>,</code> <code>:</code> or
+<code>\</code> has to be typed into the form, not filled from a
+field.</p>
 <figure>
 <img src="screenshots/03-element-properties/05-qr-properties-panel.png"
 alt="QR properties" />
@@ -403,6 +461,14 @@ alt="Shape modified" />
 <p>All elements share position (X, Y), size (Width, Height), and
 rotation controls at the top of the properties panel. You can type exact
 values or drag elements on the canvas.</p>
+<p>Position and size are in millimetres or inches, whichever you chose
+under <a href="#millimetres-or-inches">Units</a>. X and Y are measured
+from the top left corner of the label.</p>
+<figure>
+<img src="screenshots/32-units/01-inches.png"
+alt="Position and size in inches" />
+<figcaption aria-hidden="true">Position and size in inches</figcaption>
+</figure>
 <figure>
 <img src="screenshots/03-element-properties/09-position-properties.png"
 alt="Position properties" />
@@ -453,14 +519,50 @@ repeating the same one across the row.</p>
 <ul>
 <li><strong>Save</strong> - Keeps the design in this browser under a
 name</li>
-<li><strong>Load</strong> - Opens a saved design, or imports one from a
-JSON file</li>
+<li><strong>Load</strong> - Opens a saved design, or a file: a label
+exported as JSON, or a backup</li>
 <li><strong>Export</strong> - Downloads the design as JSON, or the label
 as a PDF or PNG</li>
 </ul>
 <p>Saved designs live in this browser only, so clearing its data removes
-them. Export anything important as JSON to keep a copy elsewhere or move
-it to another computer.</p>
+them. <a href="#backing-up-everything">Back them up</a> now and
+then.</p>
+<h3 id="backing-up-everything">Backing Up Everything</h3>
+<p><strong>Export &gt; Back up everything</strong> saves one file with
+all your labels, the label on screen, printers you set up, roll presets,
+numbering history and settings. On a phone it is in the menu.</p>
+<p>To bring it back, in this browser or on another computer, click
+<strong>Load</strong>, then <strong>Choose a file</strong>, and pick the
+backup. Dropping it on the page works too.</p>
+<figure>
+<img src="screenshots/30-backup/01-restore.png"
+alt="Restoring a backup" />
+<figcaption aria-hidden="true">Restoring a backup</figcaption>
+</figure>
+<ul>
+<li>Nothing you have saved is replaced. If a label in the backup has the
+same name as a different one here, it is added as <em>Name
+(restored)</em>.</li>
+<li>A numbered run keeps whichever position is newer, so old backups
+never bring back numbers you have already printed.</li>
+<li>Tick <strong>Also use its settings</strong> to take over the units,
+print position, density and colors as well. On a computer you already
+print from, you probably want to leave it off.</li>
+</ul>
+<p>The file holds everything on your labels, including any Wi-Fi
+passwords, so keep it somewhere private.</p>
+<h3 id="dragging-files-in">Dragging Files In</h3>
+<p>Drag a file from your computer and let go anywhere on the page:</p>
+<ul>
+<li><strong>A picture or PDF</strong> is added where you drop it.
+Several at once are all added.</li>
+<li><strong>A CSV</strong> fills the label’s fields. If the label does
+not use any of its columns, a message says which fields to type into a
+text first.</li>
+<li><strong>A label exported as JSON</strong> opens. If you have a label
+open, you are asked first.</li>
+<li><strong>A backup</strong> opens the restore window.</li>
+</ul>
 <h3 id="sharing-a-label-as-a-link">Sharing a Label as a Link</h3>
 <p>Click <strong>Export</strong>, then <strong>Share as a link</strong>,
 and copy the link. Anyone who opens it gets their own copy of the label.
@@ -689,6 +791,20 @@ the same way</li>
 </ol>
 <p>The correction applies to everything you print. Anything pushed past
 the edge of the label is cut off.</p>
+<h3 id="which-printers-work">Which Printers Work</h3>
+<p>Click the <strong>i</strong> beside the LabelForge name, then
+<strong>See the full list, and which are confirmed</strong>. On a phone
+it is in the menu under <strong>Which printers work</strong>. A green
+tag means someone has printed on that printer and said so.</p>
+<figure>
+<img src="screenshots/32-units/02-printers.png"
+alt="The list of printers" />
+<figcaption aria-hidden="true">The list of printers</figcaption>
+</figure>
+<p>If yours is on the list without a tag and prints correctly,
+<strong>Mine works</strong> opens a short report to send. It is a GitHub
+issue you can read before posting, and holds nothing from your
+labels.</p>
 <h3 id="reporting-a-problem">Reporting a Problem</h3>
 <p>After the first label on a printer model, LabelForge asks once
 whether it printed OK. You can also click <strong>Report a printing

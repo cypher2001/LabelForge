@@ -1,5 +1,13 @@
 {
   "version": 1,
+  "reports": [
+    {
+      "printer": "m102",
+      "model": "Q485",
+      "connection": "Bluetooth",
+      "link": "https://github.com/cypher2001/LabelForge/pull/3"
+    }
+  ],
   "printers": [
     {
       "id": "p12",

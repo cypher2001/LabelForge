@@ -85,7 +85,7 @@ Click **Barcode** to add a barcode. The default format is Code 128 - change it i
 
 ### QR Codes
 
-Click **QR** to add a QR code. Enter any text or URL in the properties panel.
+Click **QR** to add a QR code. Enter any text or URL in the properties panel, or click **Wi-Fi, contact, phone and more** to fill in a form instead. See [QR Code Properties](#qr-code-properties).
 
 ![QR code added](screenshots/02-adding-elements/03-qr-element-added.png)
 
@@ -99,7 +99,7 @@ Click **Shape** to open the shape menu, then pick from rectangle, ellipse, trian
 
 ### Images
 
-Click **Image** to import a picture from your device. Images can be scaled and dithered for thermal printing. You can also paste one from the clipboard with Ctrl/Cmd+V.
+Click **Image** to import a picture from your device. Images can be scaled and dithered for thermal printing. You can also paste one from the clipboard with Ctrl/Cmd+V, or [drag a file in](#dragging-files-in).
 
 ![Image added](screenshots/02-adding-elements/06-image-element-added.png)
 
@@ -145,7 +145,22 @@ EAN-13 and UPC-A numbers end in a check digit. For UPC-A you can type 11 digits 
 
 ### QR Code Properties
 
-Enter the data to encode. The QR code auto-sizes based on content length.
+Enter the data to encode. The more it holds, the finer the pattern, so keep it short on a small label.
+
+Click **Wi-Fi, contact, phone and more** for a form that writes the code for you:
+
+![The QR code form](screenshots/29-qr-helper/01-wifi.png)
+
+| Kind | What scanning it does |
+|------|-----------------------|
+| Link | Opens a web address. `https://` is added if you leave it out |
+| Wi-Fi | Joins the network. Type the name and password exactly as they are |
+| Contact | Offers to save a name, company, phone, email and website |
+| Phone | Offers to call the number |
+| Email | Starts an email, with a subject and message if you add them |
+| Text | Shows the text |
+
+Open the form again on an existing code to change it. If the label also spells out the Wi-Fi name or password as text, that text changes along with the code. [Template fields](#templates-and-batch-printing) such as `{{Name}}` work in every box, except that the values they are filled with go in as they are: a Wi-Fi name or password containing `;` `,` `:` or `\` has to be typed into the form, not filled from a field.
 
 ![QR properties](screenshots/03-element-properties/05-qr-properties-panel.png)
 
@@ -162,6 +177,10 @@ Choose the shape type, fill style (solid, dithered grayscale, or none), stroke c
 ### Position and Size
 
 All elements share position (X, Y), size (Width, Height), and rotation controls at the top of the properties panel. You can type exact values or drag elements on the canvas.
+
+Position and size are in millimetres or inches, whichever you chose under [Units](#millimetres-or-inches). X and Y are measured from the top left corner of the label.
+
+![Position and size in inches](screenshots/32-units/01-inches.png)
 
 ![Position properties](screenshots/03-element-properties/09-position-properties.png)
 
@@ -204,10 +223,33 @@ With **Clone Mode** on, you design one label and it is copied to the others. Tur
 ## Saving and Exporting
 
 - **Save** - Keeps the design in this browser under a name
-- **Load** - Opens a saved design, or imports one from a JSON file
+- **Load** - Opens a saved design, or a file: a label exported as JSON, or a backup
 - **Export** - Downloads the design as JSON, or the label as a PDF or PNG
 
-Saved designs live in this browser only, so clearing its data removes them. Export anything important as JSON to keep a copy elsewhere or move it to another computer.
+Saved designs live in this browser only, so clearing its data removes them. [Back them up](#backing-up-everything) now and then.
+
+### Backing Up Everything
+
+**Export > Back up everything** saves one file with all your labels, the label on screen, printers you set up, roll presets, numbering history and settings. On a phone it is in the menu.
+
+To bring it back, in this browser or on another computer, click **Load**, then **Choose a file**, and pick the backup. Dropping it on the page works too.
+
+![Restoring a backup](screenshots/30-backup/01-restore.png)
+
+- Nothing you have saved is replaced. If a label in the backup has the same name as a different one here, it is added as *Name (restored)*.
+- A numbered run keeps whichever position is newer, so old backups never bring back numbers you have already printed.
+- Tick **Also use its settings** to take over the units, print position, density and colors as well. On a computer you already print from, you probably want to leave it off.
+
+The file holds everything on your labels, including any Wi-Fi passwords, so keep it somewhere private.
+
+### Dragging Files In
+
+Drag a file from your computer and let go anywhere on the page:
+
+- **A picture or PDF** is added where you drop it. Several at once are all added.
+- **A CSV** fills the label's fields. If the label does not use any of its columns, a message says which fields to type into a text first.
+- **A label exported as JSON** opens. If you have a label open, you are asked first.
+- **A backup** opens the restore window.
 
 ### Sharing a Label as a Link
 
@@ -355,6 +397,14 @@ If everything prints a little too far to one side, correct it here:
 4. Print the test again to check, then click **Save**
 
 The correction applies to everything you print. Anything pushed past the edge of the label is cut off.
+
+### Which Printers Work
+
+Click the **i** beside the LabelForge name, then **See the full list, and which are confirmed**. On a phone it is in the menu under **Which printers work**. A green tag means someone has printed on that printer and said so.
+
+![The list of printers](screenshots/32-units/02-printers.png)
+
+If yours is on the list without a tag and prints correctly, **Mine works** opens a short report to send. It is a GitHub issue you can read before posting, and holds nothing from your labels.
 
 ### Reporting a Problem
 

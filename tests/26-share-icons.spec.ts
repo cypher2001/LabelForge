@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import zlib from 'zlib';
-import { waitForAppReady, dismissInfoDialog, dismissCompatibilityWarning, screenshot } from './helpers/app';
+import { waitForAppReady, dismissInfoDialog, dismissCompatibilityWarning, draft, screenshot } from './helpers/app';
 import { installFakePrinter, printedLabels, inkBox } from './helpers/fake-printer';
 
 const open = async (page: Page, url = '/') => {
@@ -12,23 +12,6 @@ const open = async (page: Page, url = '/') => {
 
 const link = (design: unknown) =>
   '/#label=1.' + zlib.deflateSync(typeof design === 'string' ? design : JSON.stringify(design)).toString('base64url');
-
-/** What the app holds now, read from its autosave */
-const draft = async (page: Page) => {
-  await expect(page.locator('#draft-status')).toHaveText('Autosaved');
-  await page.waitForTimeout(900);
-  return page.evaluate(() => new Promise<any>((resolve, reject) => {
-    indexedDB.databases().then(([{ name }]) => {
-      const req = indexedDB.open(name!);
-      req.onerror = reject;
-      req.onsuccess = () => {
-        const store = req.result.objectStoreNames[0];
-        const all = req.result.transaction(store).objectStore(store).getAll();
-        all.onsuccess = () => resolve(JSON.parse(all.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].json));
-      };
-    });
-  }));
-};
 
 const text = (over = {}) => ({ type: 'text', x: 10, y: 10, width: 200, height: 40, text: 'Hello', fontSize: 24, ...over });
 const design = (elements: unknown[], over = {}) => ({ labelSize: { width: 50, height: 25 }, elements, ...over });

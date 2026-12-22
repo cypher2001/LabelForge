@@ -405,6 +405,7 @@
     [data-theme="dark"] .bg-blue-100   { background-color: #1b2a3d; }
     [data-theme="dark"] .bg-green-50   { background-color: #14241b; }
     [data-theme="dark"] .bg-green-100  { background-color: #1a3024; }
+    [data-theme="dark"] .bg-orange-100 { background-color: #3a2413; }
     [data-theme="dark"] .bg-amber-50   { background-color: #2a2112; }
     [data-theme="dark"] .bg-red-50     { background-color: #2b1719; }
     [data-theme="dark"] .bg-pink-50    { background-color: #2b1722; }
@@ -417,6 +418,7 @@
     [data-theme="dark"] .text-blue-700,
     [data-theme="dark"] .text-blue-600   { color: #93c5fd; }
     [data-theme="dark"] .text-green-700  { color: #86efac; }
+    [data-theme="dark"] .text-orange-700 { color: #fdba74; }
     [data-theme="dark"] .text-red-700,
     [data-theme="dark"] .text-red-600    { color: #fca5a5; }
 
@@ -745,6 +747,34 @@
     }
     .icon-choice:hover, .icon-choice:focus-visible { background: var(--lf-accent-soft); color: var(--lf-accent-text); }
     .icon-choice svg { width: 32px; height: 32px; fill: currentColor; }
+
+    .qr-kind {
+      padding: 8px 12px;
+      border: 1px solid var(--lf-border-strong);
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--lf-text-2);
+    }
+    .qr-kind:hover, .qr-kind:focus-visible { border-color: var(--lf-accent); }
+    .qr-kind[aria-checked="true"] { background: var(--lf-accent); border-color: var(--lf-accent); color: var(--lf-accent-fg); font-weight: 600; }
+
+    .printer-confirmed {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 600;
+    }
+    .printer-confirmed:hover { text-decoration: underline; }
+    [data-theme="dark"] .printer-confirmed { background: #14532d; color: #bbf7d0; }
+
+    /* Four in a row leave no room for steppers. The arrow keys still step */
+    .lf-length { appearance: textfield; -moz-appearance: textfield; }
+    .lf-length::-webkit-inner-spin-button, .lf-length::-webkit-outer-spin-button { appearance: none; margin: 0; }
+
+    #drop-overlay { pointer-events: none; }
+    #drop-overlay > div { border: 3px dashed var(--lf-accent); background: var(--lf-surface); color: var(--lf-text); }
 
     .mobile-divider {
       width: 1px;
@@ -1156,6 +1186,7 @@
             <button id="export-json-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as JSON</button>
             <button id="export-pdf-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PDF</button>
             <button id="export-png-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PNG</button>
+            <button id="backup-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100 border-t border-gray-200 whitespace-nowrap">Back up everything</button>
           </div>
         </div>
       </div>
@@ -1379,22 +1410,23 @@
         <!-- Transform: Position, Size, Rotation, Layer - Compact layout -->
         <div class="space-y-2 mb-3">
           <!-- Position & Size: X, Y, W, H in a single row -->
+          <div class="text-xs text-gray-500">Position and size in <span id="prop-units">mm</span></div>
           <div class="grid grid-cols-4 gap-1.5">
             <div>
               <label class="text-[10px] text-gray-400 uppercase tracking-wide">X</label>
-              <input type="number" id="prop-x" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
+              <input type="number" id="prop-x" class="lf-length w-full px-1 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
             </div>
             <div>
               <label class="text-[10px] text-gray-400 uppercase tracking-wide">Y</label>
-              <input type="number" id="prop-y" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
+              <input type="number" id="prop-y" class="lf-length w-full px-1 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
             </div>
             <div>
               <label class="text-[10px] text-gray-400 uppercase tracking-wide">W</label>
-              <input type="number" id="prop-width" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400" min="10">
+              <input type="number" id="prop-width" class="lf-length w-full px-1 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
             </div>
             <div>
               <label class="text-[10px] text-gray-400 uppercase tracking-wide">H</label>
-              <input type="number" id="prop-height" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400" min="10">
+              <input type="number" id="prop-height" class="lf-length w-full px-1 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
             </div>
           </div>
           <!-- Rotation & Layer on same row -->
@@ -1701,6 +1733,7 @@
               </div>
             </div>
             <input type="text" id="prop-qr-data" class="w-full px-2 py-1.5 text-sm border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400" placeholder="Enter URL or text">
+            <button id="qr-helper" class="w-full mt-2 px-2 py-1.5 text-xs border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700">Wi-Fi, contact, phone and more</button>
           </div>
         </div>
 
@@ -1806,12 +1839,14 @@
         <div class="text-sm text-gray-400 text-center py-8">No saved designs</div>
       </div>
       <div class="border-t border-gray-200 pt-4 mb-4">
-        <p class="text-xs text-gray-500 mb-2">Or import from file:</p>
+        <p class="text-xs text-gray-500 mb-2">Open a label from a file, or restore a backup:</p>
         <button id="import-file-btn" class="w-full px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm flex items-center justify-center gap-2">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-          Import from File
+          Choose a file
         </button>
         <input type="file" id="import-file-input" class="hidden" accept=".json,application/json">
+        <button id="load-backup" class="w-full mt-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">Back up everything</button>
+        <p class="text-xs text-gray-500 mt-2">Labels are kept only in this browser. A backup is one file with all of them and your settings, to keep safe or move to another computer.</p>
       </div>
       <div class="flex gap-2">
         <button id="load-cancel" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
@@ -2215,7 +2250,8 @@
         <!-- Supported Printers (compact) -->
         <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
           <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Supported Printers</p>
-          <p class="text-xs text-gray-700">P12, A30, M02-M260, M04S, T02, D30-D110, Q30/Q30S, PM-241</p>
+          <p class="text-xs text-gray-700">P12, A30, T02, M02 to M260, D30 to D110, Q30, PM-241</p>
+          <button id="info-printers" class="mt-1 text-xs font-medium text-blue-700 hover:underline">See the full list, and which are confirmed</button>
         </div>
 
         <!-- GitHub + Donate + Browser -->
@@ -2656,6 +2692,63 @@
     </div>
   </div>
 
+  <!-- What a QR code says -->
+  <div id="qr-dialog" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" role="dialog" aria-labelledby="qr-title">
+    <form id="qr-form" class="bg-white rounded-xl shadow-xl p-5 w-full max-w-md max-h-full overflow-y-auto" novalidate>
+      <h3 id="qr-title" class="text-lg font-semibold text-gray-900">What should the QR code do?</h3>
+      <div id="qr-kinds" class="grid grid-cols-3 gap-2 mt-3" role="radiogroup" aria-labelledby="qr-title"></div>
+      <div id="qr-fields" class="space-y-3 mt-4"></div>
+      <p id="qr-error" class="hidden text-sm text-red-600 mt-3" role="alert"></p>
+      <p class="text-xs text-gray-500 mt-3">Fields like {{Name}} work here too. The less a code holds, the easier it scans on a small label.</p>
+      <div class="flex gap-2 mt-4">
+        <button type="button" id="qr-close" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">Cancel</button>
+        <button type="submit" class="flex-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium">Update QR code</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Which printers work -->
+  <div id="printers-dialog" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" role="dialog" aria-labelledby="printers-title">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-full flex flex-col">
+      <div class="p-5 pb-3">
+        <h3 id="printers-title" class="text-lg font-semibold text-gray-900">Which printers work?</h3>
+        <p class="text-sm text-gray-600 mt-1">LabelForge knows how to talk to all of these. A green tag means someone has printed on one and said so.</p>
+      </div>
+      <div id="printers-list" class="flex-1 overflow-y-auto px-5"></div>
+      <div class="p-5 pt-4 flex gap-2">
+        <button id="printers-close" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">Close</button>
+        <a id="printers-report" target="_blank" rel="noopener" class="flex-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium text-center">Mine works</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Restoring a backup -->
+  <div id="restore-dialog" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" role="dialog" aria-labelledby="restore-title">
+    <div class="bg-white rounded-xl shadow-xl p-5 w-full max-w-sm">
+      <h3 id="restore-title" class="text-lg font-semibold text-gray-900"></h3>
+      <p id="restore-summary" class="text-sm text-gray-600 mt-1"></p>
+      <div id="restore-options">
+        <p class="text-sm text-gray-600 mt-3">Nothing you have saved here is replaced.</p>
+        <label id="restore-settings-row" class="flex items-start gap-2 mt-3 text-sm text-gray-700">
+          <input type="checkbox" id="restore-settings" class="mt-0.5">
+          <span>Also use its settings: units, print position, density and colors</span>
+        </label>
+      </div>
+      <div class="flex gap-2 mt-4">
+        <button id="restore-cancel" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">Cancel</button>
+        <button id="restore-start" class="flex-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium">Restore</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shown while files are dragged over the page -->
+  <div id="drop-overlay" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[80] p-6">
+    <div class="rounded-2xl px-8 py-6 text-center">
+      <p class="text-lg font-semibold">Drop to open</p>
+      <p class="text-sm mt-1">A picture, a PDF, a CSV or a saved label</p>
+    </div>
+  </div>
+
   <!-- Asked once per printer model, after the first label -->
   <div id="feedback-card" class="hidden fixed z-50 bg-white border border-gray-200 rounded-xl shadow-xl p-4 w-72" role="status">
     <div class="flex items-start justify-between gap-2">
@@ -2855,6 +2948,10 @@
             <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
             Share as a link
           </button>
+          <button id="mobile-backup-btn" class="w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+            Back up everything
+          </button>
 
           <hr class="my-3 border-gray-200">
 
@@ -2883,6 +2980,10 @@
           <button id="mobile-install-btn" class="hidden w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
             <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0 0l-4-4m4 4l4-4"/></svg>
             Install app
+          </button>
+          <button id="mobile-printers-btn" class="w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Which printers work
           </button>
           <button id="mobile-info-btn" class="w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
             <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3012,7 +3113,7 @@
     pdfjsModule.GlobalWorkerOptions.workerSrc = 'vendor/pdf-6.5.438/pdf.worker.min.mjs';
     window.pdfjsLib = pdfjsModule;
   </script>
-  <script type="module" src="app.js?v=180"></script>
+  <script type="module" src="app.js?v=181"></script>
   <script>
     // Show body once styles are ready
     requestAnimationFrame(() => {

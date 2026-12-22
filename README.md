@@ -1,19 +1,36 @@
 # LabelForge
 
-A free, browser-based label designer for Phomemo thermal printers. No drivers needed - connects via Bluetooth or USB.
+**Design and print labels on Phomemo thermal printers, straight from your browser.** No drivers, no phone app, no account. It connects over Bluetooth or USB.
 
-**Try it now: [labelforge2.vercel.app](https://labelforge2.vercel.app)**
+### [Open LabelForge](https://labelforge2.vercel.app)
 
+[![Live app](https://img.shields.io/badge/live-labelforge2.vercel.app-ea580c)](https://labelforge2.vercel.app)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Support LabelForge on Ko-fi](https://img.shields.io/badge/Support%20LabelForge-Ko--fi-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/hackerhomelab)
 
-<p>
-  <img src="screenshot.png" alt="LabelForge designing an asset tag" width="620" />
-  <img src="screenshot-mobile.png" alt="LabelForge on mobile" width="180" />
-</p>
+![Designing an asset tag in LabelForge](screenshot.png)
 
-<p>
-  <img src="screenshot-dark.png" alt="LabelForge in dark mode" width="620" />
-</p>
+- **Everything a label needs** - text, barcodes, QR codes, pictures, PDFs, shapes and 115 icons
+- **QR codes that do something** - join a Wi-Fi network, save a contact, call, email or open a link, from a short form
+- **Numbered runs** - print 1 to 500 and carry on from 501 tomorrow, or fill labels from a CSV
+- **Twelve starting points** - asset tags, shipping, Wi-Fi, cables, jars, price tags and more
+- **Millimetres or inches** - for the label, the grid and every element on it
+- **Drag files in** - drop a picture, PDF, CSV or saved label onto the page
+- **Yours to keep** - labels stay in your browser, one button backs them all up, and it works offline
+- **Phone friendly** - the same tools with a touch layout, light or dark, in five colors
+
+<table>
+  <tr>
+    <td width="50%"><img src="screenshot-templates.png" alt="The template gallery with twelve starting points"><br><b>Start from a template</b></td>
+    <td width="50%"><img src="screenshot-qr.png" alt="Filling in a form to make a Wi-Fi QR code"><br><b>Make a Wi-Fi code from a form</b></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="screenshot-dark.png" alt="A numbered label in dark mode"><br><b>Number a run of labels, here in dark mode</b></td>
+    <td width="50%" align="center"><img src="screenshot-mobile.png" alt="LabelForge on a phone" width="220"><br><b>On a phone</b></td>
+  </tr>
+</table>
+
+**On this page:** [Quick start](#quick-start) | [Printers](#supported-printers) | [Features](#features) | [Numbered runs](#numbered-label-runs) | [Shortcuts](#keyboard-shortcuts) | [Development](#development) | [User manual](docs/manual.md)
 
 ## Quick Start
 
@@ -27,15 +44,58 @@ python3 -m http.server 8080
 # Open http://localhost:8080 in Chrome
 ```
 
-Then click **Connect** to pair with your printer via Bluetooth (or **USB** for PM-241), design your label, and click **Print**.
-
 A full walkthrough with screenshots lives in the [user manual](docs/manual.md), also served alongside the app at `/docs/manual.html`.
 
 **Requires:** Chrome, Edge, or another Chromium-based browser. Web Bluetooth is not available in Firefox or Safari. Android Chrome is supported with full touch UI; iOS is not supported. PM-241 printers require USB (WebUSB).
 
+## Supported Printers
+
+LabelForge knows how to talk to all of these. **Confirmed** means someone has printed on one and said so. If yours works, [say so](https://github.com/cypher2001/LabelForge/issues/new?title=Printer%20report%3A%20(your%20printer%20model)%20works) and it gets added here and in the app.
+
+| Model | Width | Notes | Confirmed |
+|-------|-------|-------|-----------|
+| P12 / P12 Pro | 12mm | Continuous tape label maker | Not yet |
+| A30 | 12-15mm | Continuous tape, faster print speed | Not yet |
+| M02 / M02S / M02X | 48mm (384px) | Mini pocket printers, continuous paper | Not yet |
+| M02 Pro | 53mm (626px) | 300 DPI high-resolution mini printer | Not yet |
+| M03 | 53mm (432px) | Mini sticker printer | Not yet |
+| T02 | 48mm (384px) | Mini sticker printer | Not yet |
+| M04S / M04AS | 53/80/110mm | 300 DPI multi-width printer (select paper size in settings) | Not yet |
+| M102 | 48mm (384px) | Print Master/M120-class protocol | Q485 over Bluetooth ([report](https://github.com/cypher2001/LabelForge/pull/3)) |
+| M110 / M110S / M120 | 48mm (384px) | Narrow label makers; choose M110S yourself in Print Settings, as it does not advertise its model name | Not yet |
+| M200 / M250 | 75mm (608px) | Mid-size labels | Not yet |
+| M220 / M221 | 72mm (576px) | Wide labels | Not yet |
+| M260 | 72mm (576px) | Wide label maker | Not yet |
+| D30 / D35 / D50 / D110 | 12-15mm | Smart mini label makers (rotated protocol) | Not yet |
+| Q30 / Q30S | 12-15mm | Similar to D30 | Not yet |
+| PM-241 / PM-241-BT | 102mm (4") | Shipping labels, USB only (TSPL protocol) | Not yet |
+
+The app auto-detects your printer model from the Bluetooth device name and configures the correct protocol, print width, DPI, and label presets. If auto-detection fails, you can manually select your model in Print Settings, or the app will prompt you on first connection.
+
+D-series printers print labels rotated 90° - the app handles this automatically. PM-241 printers use Bluetooth Classic (not BLE), so use the USB connection instead.
+
+### M102 / Q485 notes
+
+The built-in M102 profile also matches the common clone names `Q306`, `Q481`, `Q485`, `Q009`, `Q244`, `Q451`, and `Q592`.
+
+- It uses the Print Master/M120-class protocol, not the M110 `ESC N`/`1F F0` flow.
+- The raster is 384 dots wide and right-aligned for the 40mm-on-48mm-head layout.
+- A five-dot (0.625mm) vertical registration offset is applied by adding blank rows at the top. The bottom edge is preserved for edge-to-edge designs; the last 0.6mm may extend into the label gap.
+- This firmware answers status queries with `01 01`, so LabelForge skips battery/paper/firmware/serial queries for M102.
+- On Linux, Chrome may not expose Web Bluetooth by default. Enable `chrome://flags/#enable-experimental-web-platform-features` and restart Chrome.
+
+If a connection repeatedly fails after the printer was previously paired, remove the stale BlueZ bond and restart Bluetooth:
+
+```bash
+bluetoothctl remove <MAC>
+sudo systemctl restart bluetooth
+```
+
 ## Features
 
 **Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code 128, EAN-13, UPC-A and Code 39), QR codes, shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills, and 115 searchable icons for shipping, warnings, kitchen, home, cables and tools. Icons are vectors, so they print crisp at any size. The warning icons are for everyday use and are not certified safety labels.
+
+**QR Codes for Wi-Fi, Contacts and More** - Select a QR code and click **Wi-Fi, contact, phone and more**. Fill in a short form and the code is written the way phones expect, with awkward characters in names and passwords handled for you. Open it again later to change one thing. On a Wi-Fi label, the network name and password printed beside the code change with it.
 
 **Editing** - Drag to move, corner/edge resize handles, rotation. Multi-select (Shift+click on the canvas or in the Elements list), grouping (Ctrl/Cmd+G), undo/redo, keyboard nudge, layer ordering, copy and paste, including images from the clipboard (Ctrl/Cmd+C, Ctrl/Cmd+V).
 
@@ -43,7 +103,7 @@ A full walkthrough with screenshots lives in the [user manual](docs/manual.md), 
 
 **Label Sizes** - Preset sizes for each printer type, round labels, custom dimensions. Auto-switches based on connected printer. Multi-label rolls with clone or individual zone modes.
 
-**Millimetres or Inches** - Set **Units** in Print Settings. Inch mode offers common US stock as presets (4x6, 4x3, 4x2, 3x2, 2.25x1.25, 2x1, 1.5x1, 1x1, 1x0.5), filtered to what your printer is wide enough to print, and custom sizes accept decimals like `2.25`. Only the display and input change - designs are stored and printed at identical dimensions either way, so switching units never resizes anything.
+**Millimetres or Inches** - Set **Units** in Print Settings. Inch mode offers common US stock as presets (4x6, 4x3, 4x2, 3x2, 2.25x1.25, 2x1, 1.5x1, 1x1, 1x0.5), filtered to what your printer is wide enough to print, and custom sizes accept decimals like `2.25`. It covers label sizes, the grid, the rulers, and the position and size of each element. Only the display and input change - designs are stored and printed at identical dimensions either way, so switching units never resizes anything.
 
 **Templates & Batch Printing** - Variable fields with `{{FieldName}}` syntax, CSV import and export, preview grid, and batch printing with progress tracking and per-label copies. A run that stops part way can be finished without repeating labels.
 
@@ -69,6 +129,10 @@ Add a custom format after a pipe - `[[date|MM/DD/YYYY]]`, `[[dt|DD.MM.YY hh:mm A
 **Autosave** - The label you are working on is kept in your browser as you edit, images and serial-number data included, and is there again after a reload, a crash or a closed tab. Each tab keeps its own label. The status bar says *Autosaved*, or warns you if the browser will not allow it. **New** clears the label and keeps the paper size; **Save** is still how you keep a design under a name.
 
 **Export** - Save/load designs to browser storage, export/import as JSON, export to PDF or PNG.
+
+**Back Up Everything** - **Export > Back up everything** saves every label, custom printer, roll preset, numbering history and setting to one file. Open that file from **Load**, or drop it on the page, to put it all back in this browser or another one. Restoring only adds: a label you already have is never replaced, and a numbered run never goes back to numbers already printed. The file holds everything on your labels, Wi-Fi passwords included, so keep it somewhere private.
+
+**Drag Files In** - Drop a picture or PDF and it lands where you let go. Drop a CSV and it fills the label's fields, or tells you which ones to add. Drop a saved label and it opens, asking first if that would replace yours.
 
 **Share as a Link** - **Export > Share as a link** gives you an address that opens a copy of the label. The label itself is packed into the part of the address after the `#`, which browsers never send to a server, so nothing is uploaded and nothing expires. Rows of data stay out unless you tick the box. Opening a link never replaces your own label without asking. Labels with large pictures are too big for a link; export those as JSON.
 
@@ -124,47 +188,6 @@ Then **Preview Labels** to check the result, or **Print All** to print the run w
 
 **If a run stops part way** - you cancel it, the printer drops out, or the browser closes - a bar at the top says how far it got, and is still there after a reload. **Continue** prints only the labels that are left. The app knows what it sent, not what came out, so if the paper ran out first you can go back to the last good label before continuing.
 
-## Supported Printers
-
-| Model | Width | Notes |
-|-------|-------|-------|
-| P12 / P12 Pro | 12mm | Continuous tape label maker |
-| A30 | 12-15mm | Continuous tape, faster print speed |
-| M02 / M02S / M02X | 48mm (384px) | Mini pocket printers, continuous paper |
-| M02 Pro | 53mm (626px) | 300 DPI high-resolution mini printer |
-| M03 | 53mm (432px) | Mini sticker printer |
-| T02 | 48mm (384px) | Mini sticker printer |
-| M04S / M04AS | 53/80/110mm | 300 DPI multi-width printer (select paper size in settings) |
-| M102 | 48mm (384px) | Print Master/M120-class protocol |
-| M110 / M110S / M120 | 48mm (384px) | Narrow label makers; choose M110S yourself in Print Settings, as it does not advertise its model name |
-| M200 / M250 | 75mm (608px) | Mid-size labels |
-| M220 / M221 | 72mm (576px) | Wide labels |
-| M260 | 72mm (576px) | Wide label maker |
-| D30 / D35 / D50 / D110 | 12-15mm | Smart mini label makers (rotated protocol) |
-| Q30 / Q30S | 12-15mm | Similar to D30 |
-| PM-241 / PM-241-BT | 102mm (4") | Shipping labels, USB only (TSPL protocol) |
-
-The app auto-detects your printer model from the Bluetooth device name and configures the correct protocol, print width, DPI, and label presets. If auto-detection fails, you can manually select your model in Print Settings, or the app will prompt you on first connection.
-
-D-series printers print labels rotated 90° - the app handles this automatically. PM-241 printers use Bluetooth Classic (not BLE), so use the USB connection instead.
-
-### M102 / Q485 notes
-
-The built-in M102 profile also matches the common clone names `Q306`, `Q481`, `Q485`, `Q009`, `Q244`, `Q451`, and `Q592`.
-
-- It uses the Print Master/M120-class protocol, not the M110 `ESC N`/`1F F0` flow.
-- The raster is 384 dots wide and right-aligned for the 40mm-on-48mm-head layout.
-- A five-dot (0.625mm) vertical registration offset is applied by adding blank rows at the top. The bottom edge is preserved for edge-to-edge designs; the last 0.6mm may extend into the label gap.
-- This firmware answers status queries with `01 01`, so LabelForge skips battery/paper/firmware/serial queries for M102.
-- On Linux, Chrome may not expose Web Bluetooth by default. Enable `chrome://flags/#enable-experimental-web-platform-features` and restart Chrome.
-
-If a connection repeatedly fails after the printer was previously paired, remove the stale BlueZ bond and restart Bluetooth:
-
-```bash
-bluetoothctl remove <MAC>
-sudo systemctl restart bluetooth
-```
-
 ## Custom Printer Definitions
 
 You can add, edit, and override printer definitions through **Print Settings > Manage Printers**. This lets you:
@@ -215,6 +238,8 @@ labelforge/
 │       ├── print-offset.js # Print position adjustment
 │       ├── feedback.js    # "Did it print OK?" reports
 │       ├── share.js       # Labels as links, and checking the ones that arrive
+│       ├── backup.js      # One file with everything, and putting it back
+│       ├── qr-content.js  # What Wi-Fi, contact and other QR codes say
 │       ├── icons.js       # Built-in icons
 │       ├── starters.js    # Built-in template gallery designs
 │       ├── templates.js   # Fields, CSV, expressions, series generation
@@ -222,7 +247,7 @@ labelforge/
 │       ├── ble.js         # Web Bluetooth transport
 │       ├── usb.js         # WebUSB transport
 │       ├── printer.js     # Print protocols
-│       ├── printers.json  # Built-in printer definitions
+│       ├── printers.json  # Built-in printer definitions and confirmed reports
 │       ├── constants.js   # Shared constants and label presets
 │       ├── sw.js          # Offline copy of the app
 │       ├── manifest.webmanifest # Lets browsers install the app
@@ -259,6 +284,16 @@ Printing is tested against a simulated Bluetooth printer (`tests/helpers/fake-pr
 
 The suite starts its own static server on port 8081, so nothing needs to be running first. It doubles as the screenshot generator for the user manual - running it rewrites the images under `docs/screenshots/`, so check those diffs before committing them.
 
+### When a printer report comes in
+
+Reports arrive as issues titled *Printer report: (model) works*. To mark the printer as confirmed, add a line to `reports` near the top of `src/web/printers.json`, and update the table in this file:
+
+```json
+{ "printer": "m110", "model": "M110", "connection": "Bluetooth", "link": "https://github.com/cypher2001/LabelForge/issues/12" }
+```
+
+`printer` is the `id` of the definition further down the same file. No `?v=` change is needed, because that file is always fetched fresh.
+
 ## Deployment
 
 The app is a static site - there is nothing to build and no runtime dependencies. Serve the contents of `src/web/` over HTTPS (Web Bluetooth will not work over plain HTTP).
@@ -292,7 +327,7 @@ LabelForge keeps the original's printer support and design tools, and adds produ
 - **Incremental numbering** - print a run of sequentially numbered labels without building a CSV, and resume where the last run finished rather than reissuing numbers already stuck to something
 - **Finish a stopped run** - print only the labels that are left after a cancel, a lost connection or a reload
 - **Fit Check** - render each element with the longest value it will ever hold, so a design that fits under it fits every label in the run
-- **Millimetres or inches** - inch presets for common US stock, display-only, so switching units never resizes a design
+- **Millimetres or inches** - for labels and every element on them, with inch presets for common US stock; display-only, so switching units never resizes a design
 - **Align & distribute** - edge alignment and even spacing by visual bounding box, so rotated elements line up by what you see
 - **Grid, snapping & rulers** - optional grid, snap-while-dragging, and rulers ticked in your chosen unit
 - **Autosave** - the label on screen survives a reload or a crash, separately in each tab
@@ -301,12 +336,16 @@ LabelForge keeps the original's printer support and design tools, and adds produ
 - **Rebuilt toolbar and empty state** - labelled clusters instead of one flat row of eighteen buttons, and a blank label that offers a starting point
 - **Share a label as a link** - the design is inside the link, with no server and no account
 - **Works offline, and installs as an app** - with every library and font served by the app itself
+- **QR codes from a form** - Wi-Fi, contact, phone, email and link, read back into the form when you reopen one
+- **Back up everything** - one file with every label and setting, restored without replacing anything
+- **Drag files in** - pictures, PDFs, CSVs, saved labels and backups
+- **Confirmed printers** - a list of which models people have actually printed on
 - **Icons** - 115 of them, printed as crisp vectors
 - **Print position adjustment** - with a test frame to measure against
 - **Printer reports** - one question after a first print, and a filled-in GitHub issue if you want to send it
 - **CSV export and per-label copies** added to the existing template and batch printing
 - **Honest mobile scope** - the original claimed complete parity; grouping and align are desktop-only and now say so
-- **Tests grown from 6 spec files to 28**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
+- **Tests grown from 6 spec files to 32**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
 - **An actual licence** - MIT, plus a NOTICE recording what this derives from
 
 ## Acknowledgements

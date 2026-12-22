@@ -198,50 +198,24 @@ export function bindSlider(sliderSelector, displaySelector, onChange, elementTyp
  * Bind position/dimension inputs (x, y, width, height, rotation)
  * @param {Object} selectors - { x, y, width, height, rotation }
  * @param {Object} ctx - Context with getSelected, modifyElement
- * @param {Object} constraints - { maxWidth, maxHeight, minWidth, minHeight } for bounds
+ * @param {Object} options
+ * @param {Function} options.readLength - What was typed, in canvas pixels, or null if it is not a number
+ * @param {Function} options.beforeChange - Called before an edit is applied
+ * @param {Function} options.onInvalid - Called instead when there is nothing to apply
  */
-export function bindPositionInputs(selectors, ctx, constraints = {}) {
-  const {
-    maxWidth = 1000,
-    maxHeight = 1000,
-    minWidth = 10,
-    minHeight = 10,
-  } = constraints;
-
-  if (selectors.x) {
-    $(selectors.x)?.addEventListener('change', (e) => {
+export function bindPositionInputs(selectors, ctx, { readLength, beforeChange, onInvalid }) {
+  for (const key of ['x', 'y', 'width', 'height', 'rotation']) {
+    if (!selectors[key]) continue;
+    $(selectors[key])?.addEventListener('change', (e) => {
       const id = ctx.getSelectedId();
-      if (id) ctx.modifyElement(id, { x: validatePosition(e.target.value, maxWidth) });
-    });
-  }
-
-  if (selectors.y) {
-    $(selectors.y)?.addEventListener('change', (e) => {
-      const id = ctx.getSelectedId();
-      if (id) ctx.modifyElement(id, { y: validatePosition(e.target.value, maxHeight) });
-    });
-  }
-
-  if (selectors.width) {
-    $(selectors.width)?.addEventListener('change', (e) => {
-      const id = ctx.getSelectedId();
-      // Use minWidth constraint for minimum dimension
-      if (id) ctx.modifyElement(id, { width: Math.max(minWidth, validateWidth(e.target.value, maxWidth)) });
-    });
-  }
-
-  if (selectors.height) {
-    $(selectors.height)?.addEventListener('change', (e) => {
-      const id = ctx.getSelectedId();
-      // Use minHeight constraint for minimum dimension
-      if (id) ctx.modifyElement(id, { height: Math.max(minHeight, validateHeight(e.target.value, maxHeight)) });
-    });
-  }
-
-  if (selectors.rotation) {
-    $(selectors.rotation)?.addEventListener('change', (e) => {
-      const id = ctx.getSelectedId();
-      if (id) ctx.modifyElement(id, { rotation: validateRotation(e.target.value) });
+      if (!id) return;
+      const value = key === 'rotation' ? validateRotation(e.target.value) : readLength(key, e.target.value);
+      if (value === null) {
+        onInvalid();
+        return;
+      }
+      beforeChange();
+      ctx.modifyElement(id, { [key]: value });
     });
   }
 }

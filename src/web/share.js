@@ -20,10 +20,11 @@ export const LONG_LINK = 4000;
 export const MAX_LINK = 60000;
 
 const MAX_JSON_BYTES = 2_000_000;
-const MAX_ELEMENTS = 200;
-const MAX_RECORDS = 2000;
-const MAX_FIELDS = 40;
-const MAX_TEXT = 3000;
+
+/** What a label from a link may hold: enough for any real one, not enough to hang the page */
+const LINK_LIMITS = { elements: 200, records: 2000, fields: 40, text: 3000 };
+/** A file is the user's own, so nothing they could have made should be cut */
+export const FILE_LIMITS = { elements: 5000, records: 50000, fields: 500, text: 100000 };
 const IMAGE_SOURCE = /^data:image\/(png|jpeg|gif|webp|bmp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
 
 // ---------------------------------------------------------------------------
@@ -34,7 +35,7 @@ const number = (min, max) => v => {
   const n = typeof v === 'number' ? v : NaN;
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : undefined;
 };
-const text = v => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : undefined);
+const text = v => (typeof v === 'string' ? v : undefined);
 const flag = v => (typeof v === 'boolean' ? v : undefined);
 const oneOf = (...allowed) => v => (allowed.includes(v) ? v : undefined);
 const matching = pattern => v => (typeof v === 'string' && pattern.test(v) ? v : undefined);
@@ -55,7 +56,7 @@ const BY_TYPE = {
     color: oneOf('black', 'white'),
     align: oneOf('left', 'center', 'right'),
     verticalAlign: oneOf('top', 'middle', 'bottom'),
-    fontFamily: matching(/^[\p{L}\p{N} ,'"_-]{1,100}$/u),
+    fontFamily: matching(/^[\p{L}\p{N} ,'"_.()+-]{1,200}$/u),
     fontWeight: oneOf('normal', 'bold'),
     fontStyle: oneOf('normal', 'italic'),
     textDecoration: oneOf('none', 'underline'),
@@ -112,10 +113,14 @@ function pick(source, checks) {
   return out;
 }
 
-function cleanElement(source, groups) {
+function cleanElement(source, groups, limits) {
   if (!isObject(source) || !Object.hasOwn(BY_TYPE, source.type)) return null;
 
   const element = { type: source.type, zone: 0, rotation: 0, ...pick(source, { ...COMMON, ...BY_TYPE[source.type] }) };
+
+  for (const key of ['text', 'barcodeData', 'qrData']) {
+    if (element[key]) element[key] = element[key].slice(0, limits.text);
+  }
 
   // Icons travel by name, which keeps the link short
   if (element.iconName) {
@@ -133,20 +138,21 @@ function cleanElement(source, groups) {
   return { id: generateId(), ...element };
 }
 
-function cleanRecord(source) {
+function cleanRecord(source, limits) {
   if (!isObject(source)) return null;
   // fromEntries defines plain properties, so a "__proto__" field stays data
   return Object.fromEntries(Object.entries(source)
-    .slice(0, MAX_FIELDS)
-    .map(([key, value]) => [key.slice(0, 100), text(typeof value === 'number' ? String(value) : value) ?? '']));
+    .slice(0, limits.fields)
+    .map(([key, value]) => [key.slice(0, 100), (text(typeof value === 'number' ? String(value) : value) ?? '').slice(0, limits.text)]));
 }
 
 /**
  * A design that is safe to open, from anything
  * @param {*} source - Parsed JSON of unknown origin
+ * @param {Object} limits - LINK_LIMITS or FILE_LIMITS
  * @returns {Object|null} As buildDesignData produces, plus `name`; null if there is no label in it
  */
-export function cleanDesign(source) {
+export function cleanDesign(source, limits = LINK_LIMITS) {
   if (!isObject(source) || !Array.isArray(source.elements) || !isObject(source.labelSize)) return null;
 
   const labelSize = pick(source.labelSize, {
@@ -159,14 +165,14 @@ export function cleanDesign(source) {
   if (!labelSize.width || !labelSize.height) return null;
 
   const groups = new Map();
-  const elements = source.elements.slice(0, MAX_ELEMENTS).map(e => cleanElement(e, groups)).filter(Boolean);
+  const elements = source.elements.slice(0, limits.elements).map(e => cleanElement(e, groups, limits)).filter(Boolean);
   if (elements.length === 0) return null;
 
   const design = { elements, labelSize };
-  if (typeof source.name === 'string' && source.name.trim()) design.name = source.name.trim().slice(0, 80);
+  if (typeof source.name === 'string' && source.name.trim()) design.name = source.name.trim().slice(0, 100);
 
   if (Array.isArray(source.templateData)) {
-    const records = source.templateData.slice(0, MAX_RECORDS).map(cleanRecord).filter(Boolean);
+    const records = source.templateData.slice(0, limits.records).map(r => cleanRecord(r, limits)).filter(Boolean);
     if (records.length > 0) design.templateData = records;
   }
 

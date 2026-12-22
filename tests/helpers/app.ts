@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
 import path from 'path';
 
 /** Wait for the app to fully initialize */
@@ -75,3 +75,20 @@ export async function elementScreenshot(
     path: path.join(dir, filename),
   });
 }
+
+/** What the app holds now, read from its autosave */
+export const draft = async (page: Page) => {
+  await expect(page.locator('#draft-status')).toHaveText('Autosaved');
+  await page.waitForTimeout(900);
+  return page.evaluate(() => new Promise<any>((resolve, reject) => {
+    indexedDB.databases().then(([{ name }]) => {
+      const req = indexedDB.open(name!);
+      req.onerror = reject;
+      req.onsuccess = () => {
+        const store = req.result.objectStoreNames[0];
+        const all = req.result.transaction(store).objectStore(store).getAll();
+        all.onsuccess = () => resolve(JSON.parse(all.result.sort((a, b) => b.updatedAt - a.updatedAt)[0].json));
+      };
+    });
+  }));
+};

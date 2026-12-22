@@ -59,7 +59,7 @@ test.describe.serial('Grid, snapping and rulers', () => {
     await page.click('#elements-btn');
     await page.locator('.element-list-item').first().click();
     await page.waitForTimeout(200);
-    await page.locator('#prop-x').fill('37');
+    await page.locator('#prop-x').fill('4.6');
     await page.locator('#prop-x').dispatchEvent('change');
     await page.waitForTimeout(300);
 
@@ -76,9 +76,9 @@ test.describe.serial('Grid, snapping and rulers', () => {
 
     const x = Number(await page.locator('#prop-x').inputValue());
     const y = Number(await page.locator('#prop-y').inputValue());
-    // 5mm spacing at 8 px/mm = 40 canvas px
-    expect(x % 40).toBeCloseTo(0, 5);
-    expect(y % 40).toBeCloseTo(0, 5);
+    // The boxes are in mm, and so is the 5mm spacing
+    expect(x % 5).toBeCloseTo(0, 5);
+    expect(y % 5).toBeCloseTo(0, 5);
   });
 
   test('rulers appear and follow the unit', async ({ page }) => {

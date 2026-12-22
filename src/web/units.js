@@ -59,6 +59,20 @@ export function formatLength(mm, unit) {
 }
 
 /**
+ * Format the position or size of something on the label
+ *
+ * One printer dot is 0.125 mm, so these need a place more than label sizes
+ * do, or nudging by a dot would not show.
+ *
+ * @param {number} mm - Value in millimetres
+ * @param {string} unit - Display unit
+ * @returns {string} - e.g. "12.25" or "0.482"
+ */
+export function formatFine(mm, unit) {
+  return String(parseFloat(fromMm(mm, unit).toFixed(isInches(unit) ? 3 : 2)));
+}
+
+/**
  * Format a width x height pair with its unit
  * @param {number} widthMm
  * @param {number} heightMm

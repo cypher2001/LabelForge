@@ -23,7 +23,7 @@ test.describe.serial('M102 support', () => {
 
   test('auto-detects M102 geometry', async ({ page }) => {
     const result = await page.evaluate(async () => {
-      const p = await import('/printer.js?v=135');
+      const p = await import('/printer.js?v=136');
       await p.loadPrinterDefinitions();
       return {
         recognized: p.isDeviceRecognized('M102'),
@@ -53,7 +53,7 @@ test.describe.serial('M102 support', () => {
 
   test('uses the M102 Print Master command sequence', async ({ page }) => {
     const result = await page.evaluate(async () => {
-      const p = await import('/printer.js?v=135');
+      const p = await import('/printer.js?v=136');
       await p.loadPrinterDefinitions();
 
       const chunks: Uint8Array[] = [];
@@ -104,7 +104,7 @@ test.describe.serial('M102 support', () => {
 
   test('rejects a raster that is not 384 dots wide', async ({ page }) => {
     const message = await page.evaluate(async () => {
-      const p = await import('/printer.js?v=135');
+      const p = await import('/printer.js?v=136');
       await p.loadPrinterDefinitions();
       const transport: any = {
         withExclusive: (fn: () => Promise<void>) => fn(),
@@ -135,7 +135,7 @@ test.describe.serial('M102 support', () => {
     await page.click('#printer-def-save');
 
     const def = await page.evaluate(async () => {
-      const p = await import('/printer.js?v=135');
+      const p = await import('/printer.js?v=136');
       return p.getPrinterDefinition('m102');
     });
     expect(def).toMatchObject({ name: 'My M102', verticalOffsetDots: 5, builtin: false });

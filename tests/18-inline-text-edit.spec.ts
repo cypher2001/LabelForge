@@ -105,7 +105,7 @@ test.describe.serial('Inline text editing', () => {
   test('vertical centring matches the canvas, not the top of the box', async ({ page }) => {
     await page.locator('#prop-font-size').fill('20');
     await page.locator('#prop-font-size').dispatchEvent('change');
-    await page.locator('#prop-height').fill('80');
+    await page.locator('#prop-height').fill('10');
     await page.locator('#prop-height').dispatchEvent('change');
     await page.waitForTimeout(250);
 
