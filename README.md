@@ -146,7 +146,7 @@ The built-in M102 profile also matches the common clone names `Q306`, `Q481`, `Q
 - The raster is 384 dots wide and right-aligned for the 40mm-on-48mm-head layout.
 - A five-dot (0.625mm) vertical registration offset is applied by adding blank rows at the top. The bottom edge is preserved for edge-to-edge designs; the last 0.6mm may extend into the label gap.
 - This firmware answers status queries with `01 01`, so LabelForge skips battery/paper/firmware/serial queries for M102.
-- On Linux, Chrome may not expose Web Bluetooth by default. Launch it with `--enable-features=WebBluetooth` or enable `chrome://flags/#experimental-web-platform-features`.
+- On Linux, Chrome may not expose Web Bluetooth by default. Enable `chrome://flags/#enable-experimental-web-platform-features` and restart Chrome.
 
 If a connection repeatedly fails after the printer was previously paired, remove the stale BlueZ bond and restart Bluetooth:
 
@@ -281,7 +281,7 @@ LabelForge keeps the original's printer support and design tools, and adds produ
 - **Rebuilt toolbar and empty state** - labelled clusters instead of one flat row of eighteen buttons, and a blank label that offers a starting point
 - **CSV export and per-label copies** added to the existing template and batch printing
 - **Honest mobile scope** - the original claimed complete parity; grouping and align are desktop-only and now say so
-- **Tests grown from 6 spec files to 23**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
+- **Tests grown from 6 spec files to 24**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
 - **An actual licence** - MIT, plus a NOTICE recording what this derives from
 
 ## Acknowledgements

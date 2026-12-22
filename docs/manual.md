@@ -313,7 +313,7 @@ If auto-detection doesn't work (e.g., your printer broadcasts a serial number in
 
 The M102 profile also matches the clone names `Q306`, `Q481`, `Q485`, `Q009`, `Q244`, `Q451`, and `Q592`. It uses the Print Master/M120-class protocol, a 384-dot right-aligned raster, and a five-dot vertical registration offset. The offset preserves the bottom edge; on edge-to-edge designs the last ~0.6 mm may print into the label gap.
 
-This firmware does not implement the usual `1A` status replies, so battery/paper/firmware/serial queries are skipped for M102. On Linux, Chrome may need the `--enable-features=WebBluetooth` flag or `chrome://flags/#experimental-web-platform-features` before Web Bluetooth is available.
+This firmware does not implement the usual `1A` status replies, so battery/paper/firmware/serial queries are skipped for M102. On Linux, Chrome may need `chrome://flags/#enable-experimental-web-platform-features` enabled before Web Bluetooth is available.
 
 ### Print Density
 

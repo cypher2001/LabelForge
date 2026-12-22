@@ -8582,6 +8582,8 @@ function initPrinterDefsManager() {
     const widthVal = $('#pdef-width').value.trim();
 
     const def = {
+      // Keep settings this form has no field for, such as the M102's vertical offset
+      ...(editingId ? getPrinterDefinition(editingId) : null),
       id: editingId || id,
       name,
       group: $('#pdef-group').value.trim() || 'Custom Printers',

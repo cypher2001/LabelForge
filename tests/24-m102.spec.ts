@@ -126,4 +126,18 @@ test.describe.serial('M102 support', () => {
 
     expect(message).toContain('M102 expects 48 bytes per row');
   });
+
+  test('editing the M102 keeps its vertical offset', async ({ page }) => {
+    await page.click('#print-settings-btn');
+    await page.click('#manage-printers-btn');
+    await page.click('.pdef-edit-btn[data-id="m102"]');
+    await page.fill('#pdef-name', 'My M102');
+    await page.click('#printer-def-save');
+
+    const def = await page.evaluate(async () => {
+      const p = await import('/printer.js?v=135');
+      return p.getPrinterDefinition('m102');
+    });
+    expect(def).toMatchObject({ name: 'My M102', verticalOffsetDots: 5, builtin: false });
+  });
 });
