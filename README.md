@@ -33,7 +33,7 @@ A full walkthrough with screenshots lives in the [user manual](docs/manual.md), 
 
 ## Features
 
-**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code 128, EAN-13, UPC-A and Code 39), QR codes, and shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills.
+**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code 128, EAN-13, UPC-A and Code 39), QR codes, shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills, and 115 searchable icons for shipping, warnings, kitchen, home, cables and tools. Icons are vectors, so they print crisp at any size. The warning icons are for everyday use and are not certified safety labels.
 
 **Editing** - Drag to move, corner/edge resize handles, rotation. Multi-select (Shift+click on the canvas or in the Elements list), grouping (Ctrl/Cmd+G), undo/redo, keyboard nudge, layer ordering, copy and paste, including images from the clipboard (Ctrl/Cmd+C, Ctrl/Cmd+V).
 
@@ -68,7 +68,15 @@ Add a custom format after a pipe - `[[date|MM/DD/YYYY]]`, `[[dt|DD.MM.YY hh:mm A
 
 **Export** - Save/load designs to browser storage, export/import as JSON, export to PDF or PNG.
 
-**Template Gallery** - Start from something rather than a blank label. Four built-in starters - asset tag, shipping label, cable label, storage jar - alongside thumbnails of everything you have saved, each rendered from the real design rather than a stock image. The asset tag and cable label ship with a `{{SN}}` field already in place, so they drop straight into the series generator.
+**Share as a Link** - **Export > Share as a link** gives you an address that opens a copy of the label. The label itself is packed into the part of the address after the `#`, which browsers never send to a server, so nothing is uploaded and nothing expires. Rows of data stay out unless you tick the box. Opening a link never replaces your own label without asking. Labels with large pictures are too big for a link; export those as JSON.
+
+**Works Offline** - After the first visit the app opens and prints without an internet connection. Chrome and Edge can also install it as an app (**Install app** in the status bar or the phone menu). Everything it needs is served from the same place, with no requests to other sites. The manual still needs a connection.
+
+**Print Position** - If your printer lands a millimetre or two off, print the test frame from Print Settings, measure the gap, and enter the correction. It applies to everything you print.
+
+**Printer Reports** - After the first label on a printer model, the app asks once whether it came out right. A yes or a no can become a GitHub issue with the printer and settings filled in, which you read before sending. It never includes what is on the label or the printer's serial number.
+
+**Template Gallery** - Start from something rather than a blank label. Twelve built-in starters - asset tag, shipping, cable, storage jar, freezer, price tag, fragile, electrical panel, high voltage, guest Wi-Fi, parts bin and name badge - alongside thumbnails of everything you have saved, each rendered from the real design rather than a stock image. The asset tag and cable label ship with a `{{SN}}` field already in place, so they drop straight into the series generator.
 
 **Grid, Snapping & Rulers** - An optional grid over the label, snap-to-grid while dragging, and rulers along the top and left edges ticked in your chosen unit. Spacing is entered in that unit too and stored in millimetres, so switching between mm and inches re-labels it rather than changing it. Snapping only applies while the grid is visible - snapping to an invisible grid feels broken rather than helpful.
 
@@ -202,6 +210,10 @@ labelforge/
 │       ├── storage.js     # localStorage persistence
 │       ├── draft.js       # Autosaved label, kept in IndexedDB
 │       ├── print-run.js   # Progress of a batch, so a stopped run can be finished
+│       ├── print-offset.js # Print position adjustment
+│       ├── feedback.js    # "Did it print OK?" reports
+│       ├── share.js       # Labels as links, and checking the ones that arrive
+│       ├── icons.js       # Built-in icons
 │       ├── starters.js    # Built-in template gallery designs
 │       ├── templates.js   # Fields, CSV, expressions, series generation
 │       ├── units.js       # Millimetre/inch conversion and formatting
@@ -210,6 +222,10 @@ labelforge/
 │       ├── printer.js     # Print protocols
 │       ├── printers.json  # Built-in printer definitions
 │       ├── constants.js   # Shared constants and label presets
+│       ├── sw.js          # Offline copy of the app
+│       ├── manifest.webmanifest # Lets browsers install the app
+│       ├── icons/         # App icons
+│       ├── vendor/        # Libraries and fonts, see THIRD-PARTY.md in there
 │       ├── _headers       # Cloudflare Pages cache headers
 │       ├── docs/          # User manual, served at /docs/manual.html
 │       └── utils/
@@ -260,6 +276,8 @@ It has to be switched on under **Analytics** in the Vercel project dashboard; un
 
 **When you change a module, bump its `?v=` everywhere it is imported.** Browsers hold `.js` for a year under `immutable` and will not revalidate, so a new `app.js` paired with a stale dependency fails at module-link time and the whole app goes dead - no canvas, no working buttons. Every import must carry a version, and all importers of a module must agree on it; `tests/10-module-versions.spec.ts` enforces both.
 
+**Then update the same address in `PRECACHE` in `sw.js`**, which lists what is kept for offline use. `tests/27-offline.spec.ts` fails if the two differ. The offline copy is not used on localhost, so it never hides a change while you work; open `/?pwa` to try it there.
+
 
 ## Support the Project
 
@@ -276,12 +294,17 @@ LabelForge keeps the original's printer support and design tools, and adds produ
 - **Align & distribute** - edge alignment and even spacing by visual bounding box, so rotated elements line up by what you see
 - **Grid, snapping & rulers** - optional grid, snap-while-dragging, and rulers ticked in your chosen unit
 - **Autosave** - the label on screen survives a reload or a crash, separately in each tab
-- **Template gallery** - four built-in starters plus live thumbnails of your saved designs, each rendered from the real design
+- **Template gallery** - twelve built-in starters plus live thumbnails of your saved designs, each rendered from the real design
 - **Light & dark themes, and five colorways that colour the whole window** - applied before first paint, remembered between visits, with label previews staying paper-white because a label is paper
 - **Rebuilt toolbar and empty state** - labelled clusters instead of one flat row of eighteen buttons, and a blank label that offers a starting point
+- **Share a label as a link** - the design is inside the link, with no server and no account
+- **Works offline, and installs as an app** - with every library and font served by the app itself
+- **Icons** - 115 of them, printed as crisp vectors
+- **Print position adjustment** - with a test frame to measure against
+- **Printer reports** - one question after a first print, and a filled-in GitHub issue if you want to send it
 - **CSV export and per-label copies** added to the existing template and batch printing
 - **Honest mobile scope** - the original claimed complete parity; grouping and align are desktop-only and now say so
-- **Tests grown from 6 spec files to 24**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
+- **Tests grown from 6 spec files to 27**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
 - **An actual licence** - MIT, plus a NOTICE recording what this derives from
 
 ## Acknowledgements
@@ -290,7 +313,7 @@ LabelForge began as a fork of [transcriptionstream/phomymo](https://github.com/t
 
 Printer protocol research: [vivier/phomemo-tools](https://github.com/vivier/phomemo-tools), [yaddran/thermal-print](https://github.com/yaddran/thermal-print), and ooki1jp (M04AS/M04S).
 
-Libraries: JsBarcode, QRCode.js, jsPDF, Tailwind CSS.
+Libraries: JsBarcode, node-qrcode, jsPDF, PDF.js, Tailwind CSS. Icons: Material Design Icons by Pictogrammers. Fonts from Google Fonts. Licences are in [THIRD-PARTY.md](src/web/vendor/THIRD-PARTY.md).
 
 ## License
 

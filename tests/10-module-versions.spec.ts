@@ -29,7 +29,7 @@ function imports() {
   const found: { importer: string; specifier: string }[] = [];
   for (const file of sourceFiles()) {
     const src = fs.readFileSync(file, 'utf-8');
-    for (const m of src.matchAll(/from\s+'(\.\/[^']+\.js(?:\?v=\d+)?)'/g)) {
+    for (const m of src.matchAll(/from\s+'(\.{1,2}\/[^']+\.js(?:\?v=\d+)?)'/g)) {
       found.push({ importer: path.relative(WEB, file), specifier: m[1] });
     }
   }

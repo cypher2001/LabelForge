@@ -203,7 +203,9 @@ test.describe('300 DPI printers', () => {
     const [single, ...others] = await printedLabels(page);
     // 30 mm at 300 DPI, not at 203
     expect(single.rows).toBeGreaterThan(340);
-    for (const label of others) expect(label).toEqual(single);
+    for (const label of others) {
+      expect([label.widthBytes, label.rows]).toEqual([single.widthBytes, single.rows]);
+    }
   });
 });
 

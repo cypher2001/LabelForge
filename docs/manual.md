@@ -41,7 +41,7 @@ The coloured dots at the top change the colour of the window. On smaller screens
 
 ### Starting From a Template
 
-Click **Templates** to start from a ready-made design: an asset tag, shipping label, cable label or storage jar. Designs you have saved appear below them.
+Click **Templates** to start from a ready-made design: asset tags, shipping, cable, freezer, price, fragile, electrical panel, guest Wi-Fi, parts bin and name badge labels, among others. Designs you have saved appear below them.
 
 ![Template gallery](screenshots/16-gallery/01-gallery.png)
 
@@ -50,6 +50,12 @@ Click **Templates** to start from a ready-made design: an asset tag, shipping la
 The label you are working on is saved in your browser as you edit, and comes back after a reload or a crash. The status bar at the bottom says **Autosaved** once it is stored.
 
 Click **New** to clear the label and start again on the same paper size. Click **Save** to keep a design under a name, so you can load it again later.
+
+### Working Offline
+
+After your first visit, LabelForge opens and prints without an internet connection. Only this manual needs one.
+
+If your browser offers it, **Install app** appears in the status bar, or in the menu on a phone. It gives LabelForge its own window and icon.
 
 ### Connecting a Printer
 
@@ -96,6 +102,14 @@ Click **Shape** to open the shape menu, then pick from rectangle, ellipse, trian
 Click **Image** to import a picture from your device. Images can be scaled and dithered for thermal printing. You can also paste one from the clipboard with Ctrl/Cmd+V.
 
 ![Image added](screenshots/02-adding-elements/06-image-element-added.png)
+
+### Icons
+
+Click **Icon** to pick from 115 icons, or search for one by name. Icons are solid black and stay crisp when you resize them.
+
+The warning icons are for everyday use. They are not certified safety or hazardous-goods labels.
+
+![Icon picker](screenshots/26-share/02-icon-picker.png)
 
 ### Multiple Elements
 
@@ -194,6 +208,16 @@ With **Clone Mode** on, you design one label and it is copied to the others. Tur
 - **Export** - Downloads the design as JSON, or the label as a PDF or PNG
 
 Saved designs live in this browser only, so clearing its data removes them. Export anything important as JSON to keep a copy elsewhere or move it to another computer.
+
+### Sharing a Label as a Link
+
+Click **Export**, then **Share as a link**, and copy the link. Anyone who opens it gets their own copy of the label. The label is inside the link itself, so nothing is uploaded and later changes you make are not included.
+
+![Share as a link](screenshots/26-share/01-share-link.png)
+
+- If your label has rows of data, they are left out unless you tick the box. Remember that anyone with the link can read what is in it.
+- A label with a large picture does not fit in a link. Export it as JSON and send the file.
+- If you already have a label open when you follow a link, you are asked before it is replaced.
 
 ---
 
@@ -320,6 +344,21 @@ This firmware does not implement the usual `1A` status replies, so battery/paper
 The density slider controls how dark the print is (1 = light, 8 = dark). Some printers may not respond to this setting.
 
 ![Density adjusted](screenshots/05-print-settings/04-density-adjusted.png)
+
+### Print Position
+
+If everything prints a little too far to one side, correct it here:
+
+1. Set the label size to the labels in your printer
+2. In Print Settings, click **Print position test**. It prints a frame that should sit 2 mm from every edge, with TOP at the top
+3. Measure the gaps. If the frame is 1 mm too close to the left edge, enter `1` in **Move right**. If it is too close to the right, enter `-1`. **Move down** works the same way
+4. Print the test again to check, then click **Save**
+
+The correction applies to everything you print. Anything pushed past the edge of the label is cut off.
+
+### Reporting a Problem
+
+After the first label on a printer model, LabelForge asks once whether it printed OK. You can also click **Report a printing problem** in Print Settings at any time. Both open a GitHub issue with your printer model and settings filled in, for you to read and edit before you send it. You need a GitHub account. What is on your label and your printer's serial number are not included.
 
 ### Other Settings
 

@@ -30,7 +30,7 @@ test.describe.serial('Template gallery', () => {
     await page.click('#empty-templates');
 
     await expect(page.locator('#gallery-dialog')).toBeVisible();
-    await expect(page.locator('#gallery-starters .gallery-card')).toHaveCount(4);
+    await expect(page.locator('#gallery-starters .gallery-card')).toHaveCount(12);
     await expect(page.locator('#gallery-saved-empty')).toBeVisible();
 
     await page.waitForTimeout(600);
@@ -41,7 +41,10 @@ test.describe.serial('Template gallery', () => {
     await page.click('#gallery-btn');
     await page.waitForTimeout(800);
 
-    for (const id of ['asset-tag', 'shipping', 'cable', 'storage-jar']) {
+    for (const id of [
+      'asset-tag', 'shipping', 'cable', 'storage-jar', 'freezer', 'price-tag',
+      'fragile', 'breaker', 'high-voltage', 'wifi', 'parts-bin', 'name-badge',
+    ]) {
       expect(await thumbHasInk(page, `starter:${id}`), `${id} drew nothing`).toBe(true);
     }
   });

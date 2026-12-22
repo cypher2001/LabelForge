@@ -231,7 +231,8 @@ remembered, and neither affects what is printed.</p>
 </figure>
 <h3 id="starting-from-a-template">Starting From a Template</h3>
 <p>Click <strong>Templates</strong> to start from a ready-made design:
-an asset tag, shipping label, cable label or storage jar. Designs you
+asset tags, shipping, cable, freezer, price, fragile, electrical panel,
+guest Wi-Fi, parts bin and name badge labels, among others. Designs you
 have saved appear below them.</p>
 <figure>
 <img src="screenshots/16-gallery/01-gallery.png"
@@ -245,6 +246,12 @@ says <strong>Autosaved</strong> once it is stored.</p>
 <p>Click <strong>New</strong> to clear the label and start again on the
 same paper size. Click <strong>Save</strong> to keep a design under a
 name, so you can load it again later.</p>
+<h3 id="working-offline">Working Offline</h3>
+<p>After your first visit, LabelForge opens and prints without an
+internet connection. Only this manual needs one.</p>
+<p>If your browser offers it, <strong>Install app</strong> appears in
+the status bar, or in the menu on a phone. It gives LabelForge its own
+window and icon.</p>
 <h3 id="connecting-a-printer">Connecting a Printer</h3>
 <ol type="1">
 <li>Click <strong>Connect</strong> in the top toolbar</li>
@@ -303,6 +310,15 @@ paste one from the clipboard with Ctrl/Cmd+V.</p>
 <img src="screenshots/02-adding-elements/06-image-element-added.png"
 alt="Image added" />
 <figcaption aria-hidden="true">Image added</figcaption>
+</figure>
+<h3 id="icons">Icons</h3>
+<p>Click <strong>Icon</strong> to pick from 115 icons, or search for one
+by name. Icons are solid black and stay crisp when you resize them.</p>
+<p>The warning icons are for everyday use. They are not certified safety
+or hazardous-goods labels.</p>
+<figure>
+<img src="screenshots/26-share/02-icon-picker.png" alt="Icon picker" />
+<figcaption aria-hidden="true">Icon picker</figcaption>
 </figure>
 <h3 id="multiple-elements">Multiple Elements</h3>
 <p>You can add as many elements as you need. Use the layer buttons
@@ -445,6 +461,24 @@ as a PDF or PNG</li>
 <p>Saved designs live in this browser only, so clearing its data removes
 them. Export anything important as JSON to keep a copy elsewhere or move
 it to another computer.</p>
+<h3 id="sharing-a-label-as-a-link">Sharing a Label as a Link</h3>
+<p>Click <strong>Export</strong>, then <strong>Share as a link</strong>,
+and copy the link. Anyone who opens it gets their own copy of the label.
+The label is inside the link itself, so nothing is uploaded and later
+changes you make are not included.</p>
+<figure>
+<img src="screenshots/26-share/01-share-link.png"
+alt="Share as a link" />
+<figcaption aria-hidden="true">Share as a link</figcaption>
+</figure>
+<ul>
+<li>If your label has rows of data, they are left out unless you tick
+the box. Remember that anyone with the link can read what is in it.</li>
+<li>A label with a large picture does not fit in a link. Export it as
+JSON and send the file.</li>
+<li>If you already have a label open when you follow a link, you are
+asked before it is replaced.</li>
+</ul>
 <hr />
 <h2 id="templates-and-batch-printing">Templates and Batch Printing</h2>
 <p>Templates let you print multiple labels with different data - like
@@ -639,6 +673,29 @@ dark). Some printers may not respond to this setting.</p>
 alt="Density adjusted" />
 <figcaption aria-hidden="true">Density adjusted</figcaption>
 </figure>
+<h3 id="print-position">Print Position</h3>
+<p>If everything prints a little too far to one side, correct it
+here:</p>
+<ol type="1">
+<li>Set the label size to the labels in your printer</li>
+<li>In Print Settings, click <strong>Print position test</strong>. It
+prints a frame that should sit 2 mm from every edge, with TOP at the
+top</li>
+<li>Measure the gaps. If the frame is 1 mm too close to the left edge,
+enter <code>1</code> in <strong>Move right</strong>. If it is too close
+to the right, enter <code>-1</code>. <strong>Move down</strong> works
+the same way</li>
+<li>Print the test again to check, then click <strong>Save</strong></li>
+</ol>
+<p>The correction applies to everything you print. Anything pushed past
+the edge of the label is cut off.</p>
+<h3 id="reporting-a-problem">Reporting a Problem</h3>
+<p>After the first label on a printer model, LabelForge asks once
+whether it printed OK. You can also click <strong>Report a printing
+problem</strong> in Print Settings at any time. Both open a GitHub issue
+with your printer model and settings filled in, for you to read and edit
+before you send it. You need a GitHub account. What is on your label and
+your printer’s serial number are not included.</p>
 <h3 id="other-settings">Other Settings</h3>
 <ul>
 <li><strong>Copies</strong> - Number of copies to print</li>

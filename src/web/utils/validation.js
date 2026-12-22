@@ -12,7 +12,7 @@ import {
   SHAPE,
   BARCODE,
   QR,
-} from '../constants.js';
+} from '../constants.js?v=106';
 
 /**
  * Clamp a number within a range

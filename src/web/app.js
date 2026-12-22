@@ -4,12 +4,16 @@
  * v116
  */
 
-import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=120';
-import { STARTERS, getStarter } from './starters.js?v=1';
+import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=121';
+import { STARTERS, getStarter } from './starters.js?v=2';
 import { BLETransport } from './ble.js?v=105';
 import { saveDraft, loadDraft } from './draft.js?v=1';
 import { createRun, isResumable, recordCopy, finishRecords, moveTo, syncRun, compareToRun, serializeRun, restoreRun } from './print-run.js?v=1';
 import { USBTransport } from './usb.js?v=102';
+import { TEST_FRAME_MM, MAX_OFFSET_MM, clampOffset, shiftRaster } from './print-offset.js?v=1';
+import { describeBrowser, maskDeviceName, rememberAnswer, reportUrl, shouldAsk } from './feedback.js?v=1';
+import { LONG_LINK, MAX_LINK, createShareLink, isShareHash, readShareHash } from './share.js?v=1';
+import { ICON_CATEGORIES, createIconElement, getIcon, searchIcons } from './icons.js?v=1';
 import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isM102Printer, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=135';
 import {
   createTextElement,
@@ -117,7 +121,7 @@ import {
   bindPositionInputs,
   bindAlignButtons,
   createBindingContext,
-} from './utils/bindings.js?v=102';
+} from './utils/bindings.js?v=103';
 import {
   configureErrorHandlers,
   safeAsync,
@@ -151,7 +155,7 @@ import {
   validateCSVFile,
   validateJSONFile,
   validatePosition,
-} from './utils/validation.js?v=103';
+} from './utils/validation.js?v=104';
 
 // DOM helpers
 const $ = (sel) => document.querySelector(sel);
@@ -191,6 +195,8 @@ const state = {
     feed: 32,         // Feed after print in dots (8 dots = 1mm)
     printerModel: 'auto',  // 'auto', 'narrow-48', 'mini-54', 'wide-72', 'mid-76', 'wide-81', 'd-series'
     units: UNITS.MM,       // Display unit for label dimensions: 'mm' or 'in'
+    offsetX: 0,       // Print position: millimetres to the right, negative for left
+    offsetY: 0,       // Print position: millimetres down, negative for up
   },
   // Template state
   templateFields: [],     // Detected field names from elements
@@ -418,12 +424,15 @@ async function initLocalFonts() {
  * @returns {string} Dither mode ('auto', 'none', 'threshold', 'floyd-steinberg', 'atkinson', 'ordered')
  */
 function getDitherMode(elements) {
-  for (const el of elements) {
-    if (el.type === 'image' && el.dither) {
-      return el.dither;
-    }
-  }
-  return 'auto';
+  const images = elements.filter(el => el.type === 'image');
+
+  // An icon is solid black, so it never decides for a photo beside it
+  const photo = images.find(el => el.dither && !el.iconName);
+  if (photo) return photo.dither;
+
+  const onlyIcons = images.length > 0 && images.every(el => el.iconName);
+  const patterned = elements.some(el => el.type === 'shape' && String(el.fill).startsWith('dither'));
+  return onlyIcons && !patterned ? 'threshold' : 'auto';
 }
 
 /**
@@ -1726,12 +1735,12 @@ function toggleTemplatePanel() {
 }
 
 /**
- * Escape HTML for safe insertion
+ * Escape text for safe insertion into HTML, between tags or inside a quoted
+ * attribute. Labels can come from someone else, by file or by link.
  */
 function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(str ?? '').replace(/[&<>"']/g, c => entities[c]);
 }
 
 /**
@@ -2441,6 +2450,11 @@ function showGalleryDialog() {
 
   $('#gallery-dialog').classList.remove('hidden');
 
+  const drawWhenLoaded = async (canvas, elements, labelSize) => {
+    await state.renderer.preloadImages(elements);
+    renderThumbnail(canvas, elements, labelSize);
+  };
+
   // Thumbnails need the cards laid out before they can be sized
   requestAnimationFrame(() => {
     Array.from($$('#gallery-dialog .gallery-thumb')).forEach(canvas => {
@@ -2449,13 +2463,13 @@ function showGalleryDialog() {
 
       if (kind === 'starter') {
         const starter = getStarter(name);
-        if (starter) renderThumbnail(canvas, starter.build(), starter.labelSize);
+        if (starter) drawWhenLoaded(canvas, starter.build(), starter.labelSize);
         return;
       }
 
       const design = loadDesign(name);
       if (design) {
-        renderThumbnail(canvas, design.elements || [], design.labelSize || state.labelSize);
+        drawWhenLoaded(canvas, design.elements || [], design.labelSize || state.labelSize);
       }
     });
   });
@@ -3092,8 +3106,12 @@ function navigatePreview(direction) {
  * Every print path goes through here. They used to carry a copy each, and
  * batch runs missed the DPI, so labels came out small on 300 DPI printers.
  * @param {Array} elements - With fields and expressions already filled in
+ * @param {Object} offset - Print position in millimetres
  */
-function rasterizeForPrinter(elements) {
+async function rasterizeForPrinter(elements, offset = { x: state.printSettings.offsetX, y: state.printSettings.offsetY }) {
+  // A label opened a moment ago may still be decoding its pictures
+  await state.renderer.preloadImages(elements);
+
   const { printerModel } = state.printSettings;
   const deviceName = state.transport.getDeviceName?.() || '';
 
@@ -3105,16 +3123,338 @@ function rasterizeForPrinter(elements) {
   }
 
   // Rotated printers like D-series and P12 take the raw format
-  if (isRotatedPrinter(deviceName, printerModel)) {
-    return state.renderer.getRasterDataRaw(elements, ditherMode);
+  const rotated = isRotatedPrinter(deviceName, printerModel);
+  const dpi = getPrinterDpi(deviceName, printerModel);
+  const raster = rotated
+    ? state.renderer.getRasterDataRaw(elements, ditherMode)
+    : state.renderer.getRasterData(
+      elements,
+      getPrinterWidthBytes(deviceName, printerModel),
+      dpi,
+      ditherMode,
+      getPrinterAlignment(deviceName, printerModel)
+    );
+
+  const dotsPerMm = PX_PER_MM * (!rotated && dpi > 203 ? dpi / 203 : 1);
+  return shiftRaster(raster,
+    Math.round(clampOffset(offset.x) * dotsPerMm),
+    Math.round(clampOffset(offset.y) * dotsPerMm));
+}
+
+/**
+ * Print a frame that shows how far off the printer starts its labels
+ * @param {Object} offset - Print position to try, in millimetres
+ */
+async function printPositionTest(offset) {
+  if (!state.transport || !state.transport.isConnected()) {
+    setStatus('Connecting...');
+    await handleConnect();
+    if (!state.transport || !state.transport.isConnected()) {
+      throw new Error('Please connect to printer first');
+    }
   }
-  return state.renderer.getRasterData(
-    elements,
-    getPrinterWidthBytes(deviceName, printerModel),
-    getPrinterDpi(deviceName, printerModel),
-    ditherMode,
-    getPrinterAlignment(deviceName, printerModel)
-  );
+
+  const { width, height } = state.renderer.getSingleLabelDimensions();
+  const inset = TEST_FRAME_MM * PX_PER_MM;
+  const line = 2;
+  const { enabled, labelsAcross } = state.multiLabel;
+  const elements = Array.from({ length: enabled ? labelsAcross : 1 }, (_, zone) => [
+    createShapeElement(state.labelSize.round ? 'ellipse' : 'rectangle', {
+      zone, fill: 'none', stroke: 'black', strokeWidth: line,
+      x: inset + line / 2, y: inset + line / 2,
+      width: width - inset * 2 - line, height: height - inset * 2 - line,
+    }),
+    // Which way is up matters on printers that feed the label sideways
+    createTextElement('TOP', {
+      zone, fontSize: Math.min(20, height / 4), fontWeight: 'bold', align: 'center', noWrap: true,
+      x: inset * 2, y: inset * 1.5, width: width - inset * 4, height: Math.min(28, height / 3),
+    }),
+  ]).flat();
+
+  const { density, feed, printerModel } = state.printSettings;
+  setStatus('Printing position test...');
+  await print(state.transport, await rasterizeForPrinter(elements, offset), {
+    isBLE: state.connectionType === 'ble',
+    deviceName: state.transport.getDeviceName?.() || '',
+    printerModel,
+    density,
+    feed,
+    continuous: !!(state.labelSize?.continuous),
+  });
+  setStatus('Position test printed. Measure the gap on each side of the frame');
+}
+
+// ---------------------------------------------------------------------------
+// Print position boxes
+// ---------------------------------------------------------------------------
+
+/**
+ * Show a print position in the settings dialog
+ *
+ * The exact millimetres stay with each box: a position set in one unit would
+ * otherwise drift every time it is shown rounded in the other.
+ */
+function writeOffsetInputs({ x, y }, unit) {
+  for (const [selector, mm] of [['#print-offset-x', x], ['#print-offset-y', y]]) {
+    const input = $(selector);
+    const inches = unit === UNITS.IN;
+    input.step = inches ? 0.02 : 0.5;
+    input.min = formatLength(-MAX_OFFSET_MM, unit);
+    input.max = formatLength(MAX_OFFSET_MM, unit);
+    input.value = formatLength(mm, unit);
+    Object.assign(input.dataset, { mm, unit, shown: input.value });
+  }
+  $$('.offset-unit').forEach(el => { el.textContent = unit; });
+  $('#offset-frame').textContent = `${formatLength(TEST_FRAME_MM, unit)} ${unit}`;
+}
+
+/** The print position in the settings dialog, in millimetres */
+function readOffsetInputs() {
+  const [x, y] = ['#print-offset-x', '#print-offset-y'].map(selector => {
+    const { value, dataset } = $(selector);
+    return clampOffset(value === dataset.shown ? dataset.mm : toMm(value, dataset.unit));
+  });
+  return { x, y };
+}
+
+// ---------------------------------------------------------------------------
+// Did it print OK?
+// ---------------------------------------------------------------------------
+
+/** What to call the printer in use */
+function currentPrinterName() {
+  const { printerModel } = state.printSettings;
+  const definition = printerModel !== 'auto'
+    ? getPrinterDefinition(printerModel)
+    : getDetectedDefinition(state.transport?.getDeviceName?.() || '');
+  return definition?.name || 'unknown printer';
+}
+
+/** A report about the printer in use. Holds nothing of what is on the label */
+function printReportUrl(worked) {
+  const { density, feed, printerModel, offsetX, offsetY } = state.printSettings;
+  const deviceName = state.transport?.getDeviceName?.() || '';
+  const { width, height, round, continuous } = state.labelSize;
+  const model = currentPrinterName();
+  return reportUrl(worked, {
+    model,
+    rows: [
+      ['Printer', `${model} (${printerModel === 'auto' ? 'detected automatically' : 'chosen by hand'})`],
+      ['Bluetooth or USB name', deviceName ? maskDeviceName(deviceName) : 'not connected'],
+      ['Connection', { ble: 'Bluetooth', usb: 'USB' }[state.connectionType] || 'none'],
+      ['Firmware', state.transport?.printerInfo?.firmware || 'unknown'],
+      ['Label', `${formatSize(width, height, UNITS.MM)}${round ? ', round' : ''}${continuous ? ', continuous' : ''}`],
+      ['Density', density],
+      ['Feed', `${feed / PX_PER_MM} mm`],
+      ['Position', `${formatLength(offsetX, UNITS.MM)} mm right, ${formatLength(offsetY, UNITS.MM)} mm down`],
+      ['Browser', describeBrowser(navigator.userAgent)],
+    ],
+  });
+}
+
+// The printer model the question on screen is about
+let feedbackModel = null;
+
+/** After a first print, ask whether it came out right. Once per model */
+function askHowItPrinted() {
+  const model = currentPrinterName();
+  // Still being asked which printer this is: that comes first, and names it
+  const namingPrinter = !$('#printer-model-prompt').classList.contains('hidden');
+  if (feedbackModel || namingPrinter || !shouldAsk(model)) return;
+  feedbackModel = model;
+  showFeedbackStep('ask');
+}
+
+function showFeedbackStep(step) {
+  const steps = {
+    ask: ['Did the label print OK?', ''],
+    yes: ['Good to hear!', `Reporting that ${feedbackModel} works helps others who have one. You need a GitHub account, and can read it all before sending.`],
+    no: ['Sorry about that', 'If it is only off centre, fix the position. Otherwise report it with your printer and settings filled in. You can read it all before sending.'],
+  };
+  const [title, detail] = steps[step];
+  $('#feedback-text').textContent = title;
+  $('#feedback-detail').textContent = detail;
+  $('#feedback-detail').classList.toggle('hidden', !detail);
+  $('#feedback-yes').classList.toggle('hidden', step !== 'ask');
+  $('#feedback-no').classList.toggle('hidden', step !== 'ask');
+  $('#feedback-position').classList.toggle('hidden', step !== 'no');
+  $('#feedback-report').classList.toggle('hidden', step === 'ask');
+  if (step !== 'ask') {
+    $('#feedback-report').href = printReportUrl(step === 'yes');
+    rememberAnswer(feedbackModel, step);
+  }
+  $('#feedback-card').classList.remove('hidden');
+}
+
+function closeFeedback() {
+  if (feedbackModel) rememberAnswer(feedbackModel, 'closed');
+  feedbackModel = null;
+  $('#feedback-card').classList.add('hidden');
+}
+
+// ---------------------------------------------------------------------------
+// Sharing a label as a link
+// ---------------------------------------------------------------------------
+
+/** Make the link again for what is ticked, and say if it is a long one */
+async function updateShareLink() {
+  const input = $('#share-link');
+  const note = $('#share-note');
+  const copy = $('#share-copy');
+  let link = '';
+  let problem = '';
+
+  try {
+    link = await createShareLink(
+      { ...buildDesignData(), name: state.currentDesignName },
+      { includeData: $('#share-data').checked, base: location.origin + location.pathname }
+    );
+  } catch (error) {
+    logError(error, 'createShareLink');
+    problem = 'This browser could not make the link. Use Export as JSON and send the file instead.';
+  }
+
+  if (link.length > MAX_LINK) {
+    link = '';
+    problem = 'This label is too big for a link, usually because of a picture. Use Export as JSON and send the file instead.';
+  }
+  const warning = link.length > LONG_LINK
+    ? 'This is a long link, and some chat apps cut those short. Open it once to check, or use Export as JSON.'
+    : '';
+
+  input.value = link;
+  input.classList.toggle('hidden', !link);
+  copy.disabled = !link;
+  $('#share-native').classList.toggle('hidden', !link || !navigator.share);
+  note.textContent = problem || warning;
+  note.classList.toggle('hidden', !note.textContent);
+}
+
+async function showShareDialog() {
+  if (state.elements.length === 0) {
+    showToast('Add something to the label first', 'warning');
+    return;
+  }
+  const rows = state.templateData.length;
+  // Rows may be customer names or serial numbers, so sending them is a choice
+  $('#share-data').checked = false;
+  $('#share-data-row').classList.toggle('hidden', rows === 0);
+  $('#share-data-text').textContent = `Also include the ${rows} row${rows !== 1 ? 's' : ''} of data`;
+  $('#share-link').value = '';
+  $('#share-dialog').classList.remove('hidden');
+  await updateShareLink();
+}
+
+async function copyShareLink() {
+  const input = $('#share-link');
+  try {
+    await navigator.clipboard.writeText(input.value);
+    showToast('Link copied', 'success');
+  } catch {
+    input.focus();
+    input.select();
+    showToast('Press Ctrl+C or Cmd+C to copy the link', 'info', 4000);
+  }
+}
+
+// A shared label waiting for an answer
+let pendingShared = null;
+
+/** Open the label from the address the page was visited with, if there is one */
+async function openSharedLabel() {
+  const hash = window.sharedLabelHash;
+  window.sharedLabelHash = null;
+  if (!isShareHash(hash)) return;
+
+  let design;
+  try {
+    design = await readShareHash(hash);
+  } catch (error) {
+    logError(error, 'openSharedLabel', ErrorLevel.WARNING);
+    showToast('This shared link is damaged or was cut short. Ask for it again.', 'error', 6000);
+    return;
+  }
+
+  if (state.elements.length === 0 && state.templateData.length === 0) {
+    applySharedLabel(design);
+    return;
+  }
+
+  pendingShared = design;
+  const { width, height } = design.labelSize;
+  const count = design.elements.length;
+  $('#shared-summary').textContent = [
+    design.name, formatSize(width, height, getUnit()), `${count} element${count !== 1 ? 's' : ''}`,
+  ].filter(Boolean).join(', ');
+  // The preview draws a single label, so it cannot show a roll with several across
+  $('#shared-preview').parentElement.classList.toggle('hidden', !!design.multiLabel);
+  $('#shared-dialog').classList.remove('hidden');
+  if (!design.multiLabel) {
+    await state.renderer.preloadImages(design.elements);
+    renderThumbnail($('#shared-preview'), design.elements, design.labelSize);
+  }
+}
+
+function applySharedLabel(design) {
+  applyDesign(design, design.name || null);
+  zoomToFitIfNeeded();
+  render();
+  setStatus(design.name ? `Opened shared label "${design.name}"` : 'Opened a shared label');
+}
+
+function closeSharedDialog(open) {
+  const design = pendingShared;
+  pendingShared = null;
+  $('#shared-dialog').classList.add('hidden');
+  if (open && design) applySharedLabel(design);
+}
+
+// ---------------------------------------------------------------------------
+// Icons
+// ---------------------------------------------------------------------------
+
+function renderIconList() {
+  const found = searchIcons($('#icon-search').value);
+  const choice = icon => `
+    <button class="icon-choice" data-icon="${icon.id}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon.path}"/></svg>
+      <span>${escapeHtml(icon.name)}</span>
+    </button>`;
+  $('#icon-list').innerHTML = ICON_CATEGORIES
+    .map(category => [category, found.filter(icon => icon.category === category)])
+    .filter(([, icons]) => icons.length > 0)
+    .map(([category, icons]) => `
+      <h4 class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">${escapeHtml(category)}</h4>
+      <div class="grid grid-cols-4 sm:grid-cols-7 gap-1 mb-5">${icons.map(choice).join('')}</div>`)
+    .join('') || '<p class="text-sm text-gray-500 text-center py-8">No icon matches that. You can add your own with Image.</p>';
+}
+
+function showIconDialog() {
+  $('#icon-search').value = '';
+  renderIconList();
+  $('#icon-dialog').classList.remove('hidden');
+  // On a phone the keyboard would cover the icons
+  if (window.matchMedia('(min-width: 768px)').matches) $('#icon-search').focus();
+}
+
+function addIconElement(id) {
+  const dims = state.renderer.getSingleLabelDimensions();
+  const size = Math.round(Math.min(dims.width, dims.height) * 0.6);
+  const element = createIconElement(id, {
+    x: (dims.width - size) / 2,
+    y: (dims.height - size) / 2,
+    width: size,
+    height: size,
+    zone: state.activeZone,
+  });
+  if (!element) return;
+
+  $('#icon-dialog').classList.add('hidden');
+  saveHistory();
+  state.elements.push(element);
+  autoCloneIfEnabled();
+  selectElement(element.id);
+  setStatus(`${getIcon(id).name} icon added`);
 }
 
 // True from the moment a batch starts connecting until it stops
@@ -3207,7 +3547,7 @@ async function runBatch(run, { keep = true } = {}) {
       const filled = isMultiLabel && perRow > 1
         ? substituteFieldsByZone(state.elements, rowRecords, labelsAcross)
         : substituteFields(state.elements, rowRecords[0]);
-      const rasterData = rasterizeForPrinter(evaluateExpressions(filled));
+      const rasterData = await rasterizeForPrinter(evaluateExpressions(filled));
 
       const what = rowRecords.length > 1 ? `labels ${run.done + 1}-${through}` : `label ${through}`;
       updatePrintProgress(through, total, `Printing ${what}...`);
@@ -3280,6 +3620,7 @@ function reportBatchEnd(run, keep, failure) {
     const message = `Printed ${labelCount(total)}!`;
     showToast(message, 'success');
     setStatus(message);
+    askHowItPrinted();
     return;
   }
 
@@ -3447,7 +3788,7 @@ async function handlePrintSinglePreview() {
     const mergedElements = evaluateExpressions(substitutedElements);
 
     const deviceName = state.transport.getDeviceName?.() || '';
-    const rasterData = rasterizeForPrinter(mergedElements);
+    const rasterData = await rasterizeForPrinter(mergedElements);
 
     // Print, repeating for each requested copy
     for (let copy = 1; copy <= copies; copy++) {
@@ -3471,6 +3812,7 @@ async function handlePrintSinglePreview() {
     }
 
     setStatus(copies > 1 ? `Printed ${copies} copies!` : 'Label printed!');
+    askHowItPrinted();
     btn.textContent = originalText;
 
   } catch (error) {
@@ -3913,6 +4255,8 @@ function updatePropertiesPanel() {
       $('#prop-image-scale').value = currentScale;
       $('#prop-image-scale-input').value = currentScale;
       $('#prop-image-lock-ratio').checked = element.lockAspectRatio !== false;
+      // Solid black artwork has no tones to adjust
+      $('#prop-image-tone').classList.toggle('hidden', !!element.iconName);
       $('#prop-image-dither').value = element.dither || 'floyd-steinberg';
       $('#prop-image-brightness').value = element.brightness || 0;
       $('#prop-image-brightness-input').value = element.brightness || 0;
@@ -6333,7 +6677,7 @@ async function handlePrint() {
     const elementsToRender = evaluateExpressions(elements);
 
     const deviceName = state.transport.getDeviceName?.() || '';
-    const rasterData = rasterizeForPrinter(elementsToRender);
+    const rasterData = await rasterizeForPrinter(elementsToRender);
 
     // Print multiple copies if requested
     for (let copy = 1; copy <= copies; copy++) {
@@ -6360,6 +6704,7 @@ async function handlePrint() {
     }
 
     setStatus(copies > 1 ? `Printed ${copies} copies!` : 'Print complete!');
+    askHowItPrinted();
     btn.textContent = 'Print';
 
   } catch (error) {
@@ -6741,7 +7086,7 @@ function updateElementsList() {
 
     return `
       <button class="element-list-item w-full px-3 py-1.5 text-left hover:bg-gray-100 flex items-center gap-2 ${isSelected ? 'bg-blue-50 text-blue-700' : ''}"
-              data-element-id="${el.id}">
+              data-element-id="${escapeHtml(el.id)}">
         <span class="text-gray-400 text-xs w-4">${layerNum}</span>
         ${icon}
         <span class="flex-1 truncate">${escapeHtml(label)}</span>
@@ -6806,7 +7151,7 @@ function getElementLabel(el) {
     case 'text':
       return el.text ? (el.text.substring(0, 20) + (el.text.length > 20 ? '...' : '')) : 'Text';
     case 'image':
-      return 'Image';
+      return getIcon(el.iconName)?.name || 'Image';
     case 'barcode':
       return el.barcodeData ? `Barcode: ${el.barcodeData.substring(0, 10)}` : 'Barcode';
     case 'qr':
@@ -7379,12 +7724,16 @@ function initMobileUI() {
     closeMobileMenu();
     handleExportPNG();
   });
+  $('#mobile-share-btn')?.addEventListener('click', () => {
+    closeMobileMenu();
+    showShareDialog();
+  });
+  $('#mobile-add-icon')?.addEventListener('click', showIconDialog);
   $('#mobile-undo-btn')?.addEventListener('click', () => undo());
   $('#mobile-redo-btn')?.addEventListener('click', () => redo());
   $('#mobile-print-settings-btn')?.addEventListener('click', () => {
     closeMobileMenu();
-    $('#print-settings-dialog')?.classList.remove('hidden');
-    $('#print-settings-dialog')?.classList.add('flex');
+    $('#print-settings-btn').click();
   });
   $('#mobile-info-btn')?.addEventListener('click', () => {
     closeMobileMenu();
@@ -7620,6 +7969,8 @@ function openMobileMenu() {
   const panel = $('#mobile-menu-panel');
   if (!overlay || !panel) return;
 
+  // A draft, a template or a shared link may have changed it since
+  syncMobileLabelSize();
   overlay.classList.remove('mobile-hidden');
   requestAnimationFrame(() => {
     panel.classList.add('menu-open');
@@ -7695,7 +8046,7 @@ function populateMobileProps() {
   const fieldDropdownHtml = (inputId) => {
     const existingFields = state.templateFields || [];
     const fieldOptions = existingFields.map(f =>
-      `<button class="w-full px-3 py-2 text-left text-sm hover:bg-purple-50 active:bg-purple-100" data-insert-field="${f}" data-target="${inputId}">{{${escapeHtml(f)}}}</button>`
+      `<button class="w-full px-3 py-2 text-left text-sm hover:bg-purple-50 active:bg-purple-100" data-insert-field="${escapeHtml(f)}" data-target="${inputId}">{{${escapeHtml(f)}}}</button>`
     ).join('');
     return `
       <div class="mobile-field-dropdown hidden absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[80] min-w-[160px] overflow-hidden">
@@ -7748,7 +8099,7 @@ function populateMobileProps() {
               </optgroup>
               ${state.localFonts.length > 0 ? `
               <optgroup label="System Fonts">
-                ${state.localFonts.map(f => `<option value="${f.family}" ${fontFamily === f.family ? 'selected' : ''}>${f.family}</option>`).join('')}
+                ${state.localFonts.map(f => `<option value="${escapeHtml(f.family)}" ${fontFamily === f.family ? 'selected' : ''}>${escapeHtml(f.family)}</option>`).join('')}
               </optgroup>
               ` : ''}
             </select>
@@ -7758,7 +8109,7 @@ function populateMobileProps() {
           </div>
           <div class="w-20">
             <div class="prop-label">Size</div>
-            <input type="number" id="mobile-prop-fontSize" class="prop-input" value="${selected.fontSize || 24}" min="8" max="200">
+            <input type="number" id="mobile-prop-fontSize" class="prop-input" value="${escapeHtml(selected.fontSize || 24)}" min="8" max="200">
           </div>
         </div>
       </div>
@@ -7866,7 +8217,7 @@ function populateMobileProps() {
         <div class="flex items-center gap-3">
           <div class="flex items-center gap-2">
             <label class="text-sm text-gray-600">Size:</label>
-            <input type="number" id="mobile-prop-textFontSize" class="w-16 px-2 py-1.5 text-sm border border-gray-200 rounded" value="${selected.textFontSize || 12}">
+            <input type="number" id="mobile-prop-textFontSize" class="w-16 px-2 py-1.5 text-sm border border-gray-200 rounded" value="${escapeHtml(selected.textFontSize || 12)}">
           </div>
           <label class="flex items-center gap-2">
             <input type="checkbox" id="mobile-prop-textBold" class="w-5 h-5" ${selected.textBold ? 'checked' : ''}>
@@ -7930,12 +8281,12 @@ function populateMobileProps() {
       </div>
       <div class="prop-group">
         <div class="prop-label">Stroke Width</div>
-        <input type="number" id="mobile-prop-strokeWidth" class="prop-input" value="${selected.strokeWidth || 2}" min="1" max="20">
+        <input type="number" id="mobile-prop-strokeWidth" class="prop-input" value="${escapeHtml(selected.strokeWidth || 2)}" min="1" max="20">
       </div>
       ${shapeType === 'rectangle' ? `
       <div class="prop-group">
         <div class="prop-label">Corner Radius</div>
-        <input type="number" id="mobile-prop-cornerRadius" class="prop-input" value="${selected.cornerRadius || 0}" min="0" max="100">
+        <input type="number" id="mobile-prop-cornerRadius" class="prop-input" value="${escapeHtml(selected.cornerRadius || 0)}" min="0" max="100">
       </div>
       ` : ''}
     `;
@@ -7954,6 +8305,7 @@ function populateMobileProps() {
           <span class="text-sm">Lock aspect ratio</span>
         </label>
       </div>
+      <div class="${selected.iconName ? 'hidden' : 'space-y-4'}">
       <div class="prop-group">
         <div class="prop-label">Dithering</div>
         <select id="mobile-prop-dither" class="prop-input">
@@ -7965,11 +8317,12 @@ function populateMobileProps() {
       </div>
       <div class="prop-group">
         <div class="prop-label">Brightness</div>
-        <input type="range" id="mobile-prop-brightness" class="w-full" min="-100" max="100" value="${selected.brightness || 0}">
+        <input type="range" id="mobile-prop-brightness" class="w-full" min="-100" max="100" value="${escapeHtml(selected.brightness || 0)}">
       </div>
       <div class="prop-group">
         <div class="prop-label">Contrast</div>
-        <input type="range" id="mobile-prop-contrast" class="w-full" min="-100" max="100" value="${selected.contrast || 0}">
+        <input type="range" id="mobile-prop-contrast" class="w-full" min="-100" max="100" value="${escapeHtml(selected.contrast || 0)}">
+      </div>
       </div>
     `;
   }
@@ -8006,7 +8359,7 @@ function populateMobileProps() {
         <div class="prop-row">
           <div class="flex-1">
             <label class="text-xs text-gray-500">Rotation</label>
-            <input type="number" id="mobile-prop-rotation" class="prop-input" value="${selected.rotation || 0}" min="0" max="360">
+            <input type="number" id="mobile-prop-rotation" class="prop-input" value="${escapeHtml(selected.rotation || 0)}" min="0" max="360">
           </div>
           <div class="flex-1"></div>
         </div>
@@ -8664,7 +9017,8 @@ function init() {
     }
   }).catch(error => logError(error, 'loadPrinterDefinitions'))
     // After the size dropdown is built, which would otherwise reset the size
-    .then(restoreDraft);
+    .then(restoreDraft)
+    .then(openSharedLabel);
 
   // Create canvas renderer
   const canvas = $('#preview-canvas');
@@ -8843,6 +9197,8 @@ function init() {
         settings.printerModel = 'wide-72';
       }
       state.printSettings = { ...state.printSettings, ...settings };
+      state.printSettings.offsetX = clampOffset(settings.offsetX);
+      state.printSettings.offsetY = clampOffset(settings.offsetY);
       densitySlider.value = state.printSettings.density;
       densityValue.textContent = state.printSettings.density;
       copiesInput.value = state.printSettings.copies;
@@ -8957,6 +9313,7 @@ function init() {
     feedSelect.value = state.printSettings.feed;
     printerModelSelect.value = state.printSettings.printerModel || 'auto';
     unitsSelect.value = getUnit();
+    writeOffsetInputs({ x: state.printSettings.offsetX, y: state.printSettings.offsetY }, getUnit());
     $('#colorway-select') && ($('#colorway-select').value = getColorway());
     printSettingsDialog.classList.remove('hidden');
   });
@@ -8965,18 +9322,41 @@ function init() {
     printSettingsDialog.classList.add('hidden');
   });
 
+  unitsSelect.addEventListener('change', () => writeOffsetInputs(readOffsetInputs(), unitsSelect.value));
+
+  // Uses the numbers in the boxes, so a position can be tried before saving.
+  // The dialog stays open: the next step is to correct them
+  $('#print-position-test').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await printPositionTest(readOffsetInputs());
+      showToast('Position test printed', 'success');
+    } catch (error) {
+      logError(error, 'printPositionTest');
+      showToast(error.message || 'Position test failed', 'error', 4000);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#report-problem').addEventListener('click', (e) => {
+    e.currentTarget.href = printReportUrl(false);
+  });
+
   densitySlider.addEventListener('input', (e) => {
     densityValue.textContent = e.target.value;
   });
 
   $('#print-settings-reset').addEventListener('click', () => {
-    state.printSettings = { density: 6, copies: 1, feed: 32, printerModel: 'auto', units: UNITS.MM };
+    state.printSettings = { density: 6, copies: 1, feed: 32, printerModel: 'auto', units: UNITS.MM, offsetX: 0, offsetY: 0 };
     densitySlider.value = 6;
     densityValue.textContent = '6';
     copiesInput.value = 1;
     feedSelect.value = 32;
     printerModelSelect.value = 'auto';
     unitsSelect.value = UNITS.MM;
+    writeOffsetInputs({ x: 0, y: 0 }, UNITS.MM);
     applyColorway(DEFAULT_COLORWAY);
     updateUnitDisplay();
   });
@@ -8986,6 +9366,9 @@ function init() {
     state.printSettings.copies = Math.max(PRINT.MIN_COPIES, Math.min(PRINT.MAX_COPIES, parseInt(copiesInput.value) || PRINT.DEFAULT_COPIES));
     state.printSettings.feed = parseInt(feedSelect.value);
     state.printSettings.printerModel = printerModelSelect.value;
+    const offset = readOffsetInputs();
+    state.printSettings.offsetX = offset.x;
+    state.printSettings.offsetY = offset.y;
     state.printSettings.units = unitsSelect.value === UNITS.IN ? UNITS.IN : UNITS.MM;
 
     // Save to localStorage
@@ -9056,6 +9439,52 @@ function init() {
   });
   $('#add-barcode').addEventListener('click', addBarcodeElement);
   $('#add-qr').addEventListener('click', addQRElement);
+
+  // Icon picker
+  $('#add-icon').addEventListener('click', showIconDialog);
+  $('#icon-close').addEventListener('click', () => $('#icon-dialog').classList.add('hidden'));
+  $('#icon-search').addEventListener('input', renderIconList);
+  $('#icon-list').addEventListener('click', (e) => {
+    const choice = e.target.closest('[data-icon]');
+    if (choice) addIconElement(choice.dataset.icon);
+  });
+
+  // Share as a link
+  $('#share-btn').addEventListener('click', () => {
+    $('#export-dropdown').classList.add('hidden');
+    showShareDialog();
+  });
+  $('#share-close').addEventListener('click', () => $('#share-dialog').classList.add('hidden'));
+  $('#share-data').addEventListener('change', updateShareLink);
+  $('#share-copy').addEventListener('click', copyShareLink);
+  $('#share-native').addEventListener('click', () => {
+    navigator.share({ title: 'LabelForge label', url: $('#share-link').value })
+      .catch(() => { /* closed without sending */ });
+  });
+  $('#shared-open').addEventListener('click', () => closeSharedDialog(true));
+  $('#shared-keep').addEventListener('click', () => closeSharedDialog(false));
+  window.addEventListener('sharedlabel', openSharedLabel);
+
+  // A click beside either dialog closes it, and so does Escape
+  for (const dialog of [$('#icon-dialog'), $('#share-dialog')]) {
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) dialog.classList.add('hidden');
+    });
+    dialog.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') dialog.classList.add('hidden');
+    });
+  }
+
+  // Did it print OK?
+  $('#feedback-yes').addEventListener('click', () => showFeedbackStep('yes'));
+  $('#feedback-no').addEventListener('click', () => showFeedbackStep('no'));
+  $('#feedback-close').addEventListener('click', closeFeedback);
+  $('#feedback-report').addEventListener('click', closeFeedback);
+  $('#feedback-position').addEventListener('click', () => {
+    closeFeedback();
+    $('#print-settings-btn').click();
+    $('#print-position-test').scrollIntoView({ block: 'center' });
+  });
 
   // Shape dropdown toggle
   $('#add-shape-btn').addEventListener('click', (e) => {
@@ -9908,7 +10337,42 @@ function init() {
     }
   });
 
+  initInstall();
+
   console.log('LabelForge Label Designer initialized');
+}
+
+/**
+ * Keep a copy of the app for offline use, and offer to install it
+ */
+function initInstall() {
+  // Chrome says when the app can be installed. Other browsers have their own menu
+  let installPrompt = null;
+  const showButtons = (show) => {
+    $('#install-btn').classList.toggle('hidden', !show);
+    $('#mobile-install-btn').classList.toggle('hidden', !show);
+  };
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    showButtons(true);
+  });
+  window.addEventListener('appinstalled', () => showButtons(false));
+  const install = () => {
+    closeMobileMenu();
+    installPrompt?.prompt();
+    // It can only be asked once. The browser offers again if they decline
+    installPrompt = null;
+    showButtons(false);
+  };
+  $('#install-btn').addEventListener('click', install);
+  $('#mobile-install-btn').addEventListener('click', install);
+
+  // Not while developing, where a kept copy would hide the latest change
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  if (!('serviceWorker' in navigator) || (local && !location.search.includes('pwa'))) return;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .catch(error => logError(error, 'registerServiceWorker', ErrorLevel.WARNING));
 }
 
 // Initialize when DOM is ready

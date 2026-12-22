@@ -8,7 +8,7 @@ import {
   validateHeight,
   validateRotation,
   validatePosition,
-} from './validation.js?v=103';
+} from './validation.js?v=104';
 
 // DOM helpers
 const $ = (sel) => document.querySelector(sel);

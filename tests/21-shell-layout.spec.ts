@@ -78,6 +78,15 @@ test.describe('Coloured shell', () => {
     expect(Math.abs(await middle('#template-toolbar-btn') - await middle('#add-text'))).toBeLessThan(4);
   });
 
+  test('the toolbar fits one row at 1280 wide', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // Polled: the spacing eases into place after a resize
+    await expect.poll(() => page.locator('.lf-toolbar .toolbar-btn:visible').evaluateAll(els => {
+      const middles = els.map(el => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2);
+      return Math.max(...middles) - Math.min(...middles);
+    })).toBeLessThan(4);
+  });
+
   test('the area around the label is clear, and the label is still white', async ({ page }) => {
     const px = await page.evaluate(() => {
       const c = document.querySelector('#preview-canvas') as HTMLCanvasElement;

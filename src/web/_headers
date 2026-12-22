@@ -8,3 +8,13 @@
 # Allow caching for versioned JS files
 /*.js
   Cache-Control: public, max-age=31536000, immutable
+
+# Names in here carry a version
+/vendor/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# The offline worker has to be checked for updates every time
+/sw.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate

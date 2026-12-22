@@ -5,7 +5,7 @@
 
 import { drawHandles, drawGroupHandles } from './handles.js?v=101';
 import { logError, ErrorLevel } from './utils/errors.js?v=101';
-import { upcCheckDigit } from './utils/validation.js?v=103';
+import { upcCheckDigit } from './utils/validation.js?v=104';
 import { BARCODE_FORMATS } from './constants.js?v=106';
 
 // Pixels per mm (203 DPI ≈ 8 px/mm)
@@ -1136,6 +1136,27 @@ export class CanvasRenderer {
     }
 
     return Math.max(bestSize, 6); // Minimum 6px
+  }
+
+  /**
+   * Load every picture these elements need, so the next draw has them all
+   *
+   * Drawing starts a load and skips the picture, which is fine on screen where
+   * it is drawn again a moment later, but not for anything drawn only once.
+   * @param {Array} elements
+   */
+  async preloadImages(elements) {
+    await Promise.all(elements.map(async ({ id, type, imageData }) => {
+      if (type !== 'image' || !imageData) return;
+      let img = this._getFromImageCache(id);
+      if (!img || img.src !== imageData) {
+        img = new Image();
+        img.src = imageData;
+        this._addToImageCache(id, img);
+      }
+      // A picture that cannot be read is left out, as it is on screen
+      if (!img.complete) await img.decode().catch(() => {});
+    }));
   }
 
   /**

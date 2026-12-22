@@ -6,6 +6,23 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
+  <script>
+    // A shared label sits in the address after the #. Take it out before
+    // anything else on the page, analytics included, can read the address.
+    (function () {
+      function take() {
+        if (location.hash.indexOf('#label=') !== 0) return;
+        window.sharedLabelHash = location.hash;
+        history.replaceState(null, '', location.pathname + location.search);
+      }
+      take();
+      window.addEventListener('popstate', take);
+      window.addEventListener('hashchange', function () {
+        take();
+        if (window.sharedLabelHash) window.dispatchEvent(new Event('sharedlabel'));
+      });
+    })();
+  </script>
   <title>LabelForge - Free Label Designer for Phomemo Thermal Printers</title>
 
   <!-- SEO Meta Tags -->
@@ -27,6 +44,9 @@
   <!-- Additional SEO -->
   <meta name="application-name" content="LabelForge Label Designer">
   <meta name="theme-color" content="#ea580c">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
 
   <!-- Structured Data for Rich Snippets -->
   <script type="application/ld+json">
@@ -47,6 +67,8 @@
       "Barcode generation (Code128, EAN-13, UPC-A, Code39)",
       "QR code generation",
       "Image import",
+      "Built-in icons",
+      "Works offline",
       "Shape tools",
       "Bluetooth connectivity",
       "No drivers required"
@@ -74,10 +96,8 @@
       } catch (e) { /* private mode: fall through to light */ }
     })();
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;700&family=Open+Sans:wght@400;600;700&family=Lato:wght@400;700&family=Montserrat:wght@400;500;600;700&family=Oswald:wght@400;500;600&family=Playfair+Display:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Roboto+Mono:wght@400;500;700&family=Source+Code+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="vendor/tailwind-3.4.17.js"></script>
+  <link href="vendor/fonts.css?v=1" rel="stylesheet">
   <style>
     /* ---------------------------------------------------------------
        LabelForge theme tokens
@@ -451,7 +471,7 @@
 
     /* Creating an element is the primary act, so those icons carry the accent */
     #add-text svg, #add-image svg, #add-barcode svg,
-    #add-qr svg, #add-shape-btn svg { color: var(--lf-accent); }
+    #add-qr svg, #add-icon svg, #add-shape-btn svg { color: var(--lf-accent); }
 
     /* Deleting is the one destructive action in the bar */
     #delete-btn:hover:not(:disabled) { color: #dc2626; }
@@ -517,6 +537,10 @@
       transition: all 0.15s ease;
     }
     .toolbar-btn:not(.hidden) { display: flex; }
+    /* Keeps the toolbar on one row on smaller laptops */
+    @media (max-width: 1400px) {
+      .toolbar-btn { padding: 4px; }
+    }
     .toolbar-btn:hover {
       background-color: var(--lf-surface-3);
       border-color: var(--lf-border-strong);
@@ -671,14 +695,16 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 6px 10px;
+      padding: 6px 2px;
       border-radius: 8px;
       font-size: 9px;
       color: var(--lf-text-3);
       background: transparent;
       border: none;
       cursor: pointer;
-      min-width: 52px;
+      /* Share the row evenly, so all eight fit on the narrowest phones */
+      flex: 1 1 0;
+      min-width: 0;
     }
 
     .mobile-tool-btn:active {
@@ -697,6 +723,27 @@
     [data-theme="dark"] .mobile-tool-btn.danger {
       color: #f87171;
     }
+
+    /* Clear of the status bar, and of the toolbar on a phone */
+    #feedback-card { right: 16px; bottom: 48px; }
+    @media (max-width: 767px) {
+      #feedback-card { bottom: calc(170px + env(safe-area-inset-bottom, 0px)); }
+    }
+
+    .icon-choice {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 4px;
+      border-radius: 8px;
+      font-size: 11px;
+      line-height: 1.2;
+      text-align: center;
+      color: var(--lf-text-2);
+    }
+    .icon-choice:hover, .icon-choice:focus-visible { background: var(--lf-accent-soft); color: var(--lf-accent-text); }
+    .icon-choice svg { width: 32px; height: 32px; fill: currentColor; }
 
     .mobile-divider {
       width: 1px;
@@ -923,6 +970,10 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h2M4 12h2m10 0h2M4 8h2m10 0h2m2-4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2z"/></svg>
           <span class="hidden sm:inline">QR</span>
         </button>
+        <button id="add-icon" class="toolbar-btn" title="Add Icon">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.48 3.5a.56.56 0 011.04 0l2.13 5.1 5.52.44c.5.04.7.66.32.99l-4.2 3.6 1.28 5.38a.56.56 0 01-.84.61L12 16.74l-4.73 2.88a.56.56 0 01-.84-.61l1.29-5.38-4.2-3.6a.56.56 0 01.32-.99l5.51-.44z"/></svg>
+          <span class="hidden sm:inline">Icon</span>
+        </button>
         <!-- Shape dropdown -->
         <div class="relative flex items-center">
           <button id="add-shape-btn" class="toolbar-btn toolbar-btn-menu" title="Add Shape">
@@ -1100,6 +1151,7 @@
             <span class="hidden sm:inline">Export</span>
           </button>
           <div id="export-dropdown" class="hidden absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-[60] py-1 min-w-[140px]">
+            <button id="share-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Share as a link</button>
             <button id="export-json-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as JSON</button>
             <button id="export-pdf-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PDF</button>
             <button id="export-png-btn" class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100">Export as PNG</button>
@@ -1552,6 +1604,7 @@
               <button id="prop-replace-image" class="px-2 py-1 text-[10px] border border-gray-200 rounded hover:bg-gray-50">Replace</button>
             </div>
           </div>
+          <div id="prop-image-tone" class="space-y-2">
           <div>
             <label class="text-[10px] text-gray-400 uppercase tracking-wide">Dithering</label>
             <select id="prop-image-dither" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
@@ -1574,6 +1627,7 @@
               <input type="range" id="prop-image-contrast" min="-100" max="100" value="0" class="flex-1">
               <input type="number" id="prop-image-contrast-input" min="-100" max="100" value="0" class="w-12 px-1.5 py-1 text-xs border border-gray-200 rounded text-center">
             </div>
+          </div>
           </div>
           <input type="file" id="prop-image-input" accept="image/*,.pdf" class="hidden">
         </div>
@@ -1713,6 +1767,7 @@
     <div class="flex items-center justify-between text-xs">
       <span id="status-message" class="truncate flex-1 mr-2">Ready</span>
       <div class="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+        <button id="install-btn" class="hidden lf-on-shell-link underline">Install app</button>
         <span id="draft-status" class="hidden"></span>
         <span class="opacity-50 hidden sm:inline">|</span>
         <span id="print-size" class="hidden sm:inline">40 x 30 mm</span>
@@ -1904,6 +1959,22 @@
             <option value="80">Extra Large (10mm)</option>
           </select>
         </div>
+
+        <!-- Print position -->
+        <div>
+          <div class="prop-label">Print Position</div>
+          <div class="flex gap-3">
+            <label class="flex-1 text-xs text-gray-500">Move right (<span class="offset-unit">mm</span>)
+              <input type="number" id="print-offset-x" value="0" class="prop-input mt-1">
+            </label>
+            <label class="flex-1 text-xs text-gray-500">Move down (<span class="offset-unit">mm</span>)
+              <input type="number" id="print-offset-y" value="0" class="prop-input mt-1">
+            </label>
+          </div>
+          <p class="text-xs text-gray-400 mt-1">For prints that land off centre. Use a minus to move left or up.</p>
+          <button id="print-position-test" class="w-full mt-2 px-4 py-2 border border-blue-300 bg-blue-50 text-blue-700 rounded-lg hover:bg-blue-100 text-sm disabled:opacity-50">Print position test</button>
+          <p class="text-xs text-gray-400 mt-1">Prints a frame that should sit <span id="offset-frame">2 mm</span> from every edge, using the numbers above. If it is 1 mm too close to the left, add 1 to Move right. Then print it again.</p>
+        </div>
       </div>
 
       <div class="mt-6 space-y-2">
@@ -1914,6 +1985,7 @@
           <button id="print-settings-reset" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">Reset</button>
           <button id="print-settings-save" class="flex-1 px-4 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 text-sm">Save</button>
         </div>
+        <a id="report-problem" href="https://github.com/cypher2001/LabelForge/issues" target="_blank" rel="noopener" class="block text-center text-xs text-blue-600 hover:text-blue-800 hover:underline pt-1">Report a printing problem</a>
       </div>
     </div>
   </div>
@@ -2531,6 +2603,73 @@
     </div>
   </div>
 
+  <!-- Icon picker -->
+  <div id="icon-dialog" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" role="dialog" aria-labelledby="icon-title">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl h-[80vh] flex flex-col">
+      <div class="p-4 border-b border-gray-200">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="icon-title" class="text-lg font-semibold text-gray-900">Add an icon</h3>
+          <button id="icon-close" class="text-gray-400 hover:text-gray-600" aria-label="Close"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+        </div>
+        <input type="search" id="icon-search" class="prop-input" placeholder="Search, e.g. fragile, wifi, frozen" aria-label="Search icons">
+      </div>
+      <div id="icon-list" class="flex-1 overflow-auto p-4"></div>
+      <p class="px-4 py-2 border-t border-gray-200 text-xs text-gray-500">Warning icons are for everyday use. They are not certified safety or hazardous-goods labels.</p>
+    </div>
+  </div>
+
+  <!-- Share as a link -->
+  <div id="share-dialog" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" role="dialog" aria-labelledby="share-title">
+    <div class="bg-white rounded-xl shadow-xl p-5 w-full max-w-md">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="share-title" class="text-lg font-semibold text-gray-900">Share this label</h3>
+        <button id="share-close" class="text-gray-400 hover:text-gray-600" aria-label="Close"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+      <p class="text-sm text-gray-600">Anyone with this link gets their own copy of the label. The label is inside the link itself, so nothing is uploaded.</p>
+      <label id="share-data-row" class="hidden flex items-start gap-2 mt-3 text-sm text-gray-700">
+        <input type="checkbox" id="share-data" class="mt-0.5">
+        <span id="share-data-text"></span>
+      </label>
+      <input type="text" id="share-link" readonly class="prop-input mt-3" aria-label="Link to this label">
+      <p id="share-note" class="hidden text-sm mt-2 text-amber-700"></p>
+      <div class="flex gap-2 mt-4">
+        <button id="share-native" class="hidden flex-1 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">Send to...</button>
+        <button id="share-copy" class="flex-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium disabled:opacity-40">Copy link</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Opening a shared label over one already here -->
+  <div id="shared-dialog" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[70] p-4" role="dialog" aria-labelledby="shared-title">
+    <div class="bg-white rounded-xl shadow-xl p-5 w-full max-w-sm">
+      <h3 id="shared-title" class="text-lg font-semibold text-gray-900">Open the shared label?</h3>
+      <p id="shared-summary" class="text-sm text-gray-600 mt-1"></p>
+      <div class="gallery-frame flex items-center justify-center bg-gray-50 rounded-lg mt-3 p-3">
+        <canvas id="shared-preview" class="lf-paper block bg-white shadow-sm"></canvas>
+      </div>
+      <p class="text-sm text-gray-600 mt-3">It replaces the label you have open. If you want to keep yours, choose Keep mine and save it first.</p>
+      <div class="flex gap-2 mt-4">
+        <button id="shared-keep" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">Keep mine</button>
+        <button id="shared-open" class="flex-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium">Open shared label</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Asked once per printer model, after the first label -->
+  <div id="feedback-card" class="hidden fixed z-50 bg-white border border-gray-200 rounded-xl shadow-xl p-4 w-72" role="status">
+    <div class="flex items-start justify-between gap-2">
+      <p id="feedback-text" class="text-sm font-semibold text-gray-900"></p>
+      <button id="feedback-close" class="text-gray-400 hover:text-gray-600" aria-label="Close"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <p id="feedback-detail" class="hidden text-xs text-gray-500 mt-1"></p>
+    <div class="flex gap-2 mt-3">
+      <button id="feedback-yes" class="flex-1 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium">Yes</button>
+      <button id="feedback-no" class="flex-1 px-3 py-1.5 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">No</button>
+      <button id="feedback-position" class="hidden flex-1 px-3 py-1.5 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">Fix position</button>
+      <a id="feedback-report" target="_blank" rel="noopener" class="hidden flex-1 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium text-center">Report it</a>
+    </div>
+  </div>
+
   <!-- Mobile Menu Overlay -->
   <div id="mobile-menu-overlay" class="mobile-only mobile-hidden fixed inset-0 z-[60]">
     <!-- Backdrop -->
@@ -2707,6 +2846,10 @@
             </svg>
             Export as PNG
           </button>
+          <button id="mobile-share-btn" class="w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+            Share as a link
+          </button>
 
           <hr class="my-3 border-gray-200">
 
@@ -2731,6 +2874,10 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
             </svg>
             Print Settings
+          </button>
+          <button id="mobile-install-btn" class="hidden w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v11m0 0l-4-4m4 4l4-4"/></svg>
+            Install app
           </button>
           <button id="mobile-info-btn" class="w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
             <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2825,6 +2972,10 @@
         </svg>
         <span>QR</span>
       </button>
+      <button id="mobile-add-icon" class="mobile-tool-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.48 3.5a.56.56 0 011.04 0l2.13 5.1 5.52.44c.5.04.7.66.32.99l-4.2 3.6 1.28 5.38a.56.56 0 01-.84.61L12 16.74l-4.73 2.88a.56.56 0 01-.84-.61l1.29-5.38-4.2-3.6a.56.56 0 01.32-.99l5.51-.44z"/></svg>
+        <span>Icon</span>
+      </button>
     </div>
   </div>
 
@@ -2844,15 +2995,15 @@
   </div>
 
   <!-- Libraries -->
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="vendor/jsbarcode-3.11.5.js"></script>
+  <script src="vendor/qrcode-1.5.1.js"></script>
+  <script src="vendor/jspdf-2.5.1.js"></script>
   <script type="module">
-    import * as pdfjsModule from 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.min.mjs';
-    pdfjsModule.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
+    import * as pdfjsModule from './vendor/pdf-4.0.379.min.mjs';
+    pdfjsModule.GlobalWorkerOptions.workerSrc = 'vendor/pdf-4.0.379.worker.min.mjs';
     window.pdfjsLib = pdfjsModule;
   </script>
-  <script type="module" src="app.js?v=176"></script>
+  <script type="module" src="app.js?v=177"></script>
   <script>
     // Show body once styles are ready
     requestAnimationFrame(() => {
