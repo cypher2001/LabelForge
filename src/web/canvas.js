@@ -1750,7 +1750,9 @@ export class CanvasRenderer {
 
       reader.onload = async (e) => {
         try {
-          const pdf = await window.pdfjsLib.getDocument({ data: e.target.result }).promise;
+          // isEvalSupported off: this pdf.js can otherwise be made to run code
+          // hidden in a PDF's fonts (CVE-2024-4367)
+          const pdf = await window.pdfjsLib.getDocument({ data: e.target.result, isEvalSupported: false }).promise;
           const page = await pdf.getPage(1);
 
           // Render at 2x scale for quality (PDF default is 72 DPI, so 2x ≈ 144 DPI)

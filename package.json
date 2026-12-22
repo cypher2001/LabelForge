@@ -21,7 +21,6 @@
   },
   "homepage": "https://github.com/cypher2001/LabelForge#readme",
   "devDependencies": {
-    "@playwright/test": "^1.58.2",
-    "puppeteer": "^24.37.2"
+    "@playwright/test": "^1.58.2"
   }
 }

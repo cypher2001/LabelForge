@@ -13,9 +13,9 @@ const PAGE = './';
 const PRINTERS = 'printers.json';
 
 const PRECACHE = [
-  'app.js?v=178',
+  'app.js?v=179',
   'ble.js?v=105',
-  'canvas.js?v=121',
+  'canvas.js?v=122',
   'constants.js?v=106',
   'draft.js?v=1',
   'elements.js?v=102',
