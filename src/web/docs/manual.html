@@ -176,10 +176,7 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">LabelForge User Manual</h1>
-</header>
-<h1 id="phomymo-user-manual">LabelForge User Manual</h1>
+<h1 id="labelforge-user-manual">LabelForge User Manual</h1>
 <p>A guide to designing and printing labels with the LabelForge label
 designer.</p>
 <h2 id="table-of-contents">Table of Contents</h2>
@@ -187,17 +184,21 @@ designer.</p>
 <li><a href="#getting-started">Getting Started</a></li>
 <li><a href="#adding-elements">Adding Elements</a></li>
 <li><a href="#element-properties">Element Properties</a></li>
+<li><a href="#arranging-a-label">Arranging a Label</a></li>
+<li><a href="#label-sizes-and-rolls">Label Sizes and Rolls</a></li>
+<li><a href="#saving-and-exporting">Saving and Exporting</a></li>
 <li><a href="#templates-and-batch-printing">Templates and Batch
 Printing</a></li>
 <li><a href="#print-settings">Print Settings</a></li>
 <li><a href="#custom-printer-definitions">Custom Printer
 Definitions</a></li>
+<li><a href="#keyboard-shortcuts">Keyboard Shortcuts</a></li>
 </ol>
 <hr />
 <h2 id="getting-started">Getting Started</h2>
-<p>Open the app in Chrome, Edge, or another Chromium-based browser. The app works on
-desktop and Android - iOS is not supported due to Web Bluetooth
-limitations.</p>
+<p>Open the app in Chrome, Edge, or another Chromium-based browser. The
+app works on desktop and Android - iOS is not supported due to Web
+Bluetooth limitations.</p>
 <figure>
 <img src="screenshots/01-getting-started/01-app-loaded.png"
 alt="App loaded" />
@@ -207,7 +208,8 @@ alt="App loaded" />
 <p>The interface has three main areas:</p>
 <ul>
 <li><strong>Toolbar</strong> (top) - Buttons to add elements, undo/redo,
-arrange layers, save/load, and export</li>
+arrange, start from a template, save/load, and export. Buttons that do
+not apply to the current selection are dimmed</li>
 <li><strong>Canvas</strong> (center) - Your label design area with zoom
 controls</li>
 <li><strong>Properties Panel</strong> (right) - Edit the selected
@@ -218,13 +220,28 @@ element’s properties</li>
 alt="Interface overview" />
 <figcaption aria-hidden="true">Interface overview</figcaption>
 </figure>
+<h3 id="colours-and-dark-mode">Colours and Dark Mode</h3>
 <p>The coloured dots at the top change the colour of the window. On
 smaller screens, use <strong>Colorway</strong> in Print Settings
-instead.</p>
+instead. The moon button switches to dark mode. Both choices are
+remembered, and neither affects what is printed.</p>
+<figure>
+<img src="screenshots/13-theme/02-dark.png" alt="Dark mode" />
+<figcaption aria-hidden="true">Dark mode</figcaption>
+</figure>
+<h3 id="starting-from-a-template">Starting From a Template</h3>
+<p>Click <strong>Templates</strong> to start from a ready-made design:
+an asset tag, shipping label, cable label or storage jar. Designs you
+have saved appear below them.</p>
+<figure>
+<img src="screenshots/16-gallery/01-gallery.png"
+alt="Template gallery" />
+<figcaption aria-hidden="true">Template gallery</figcaption>
+</figure>
 <h3 id="your-work-is-kept">Your Work Is Kept</h3>
-<p>The label you are working on is saved in your browser as you edit, and
-comes back after a reload or a crash. The status bar at the bottom says
-<strong>Autosaved</strong> once it is stored.</p>
+<p>The label you are working on is saved in your browser as you edit,
+and comes back after a reload or a crash. The status bar at the bottom
+says <strong>Autosaved</strong> once it is stored.</p>
 <p>Click <strong>New</strong> to clear the label and start again on the
 same paper size. Click <strong>Save</strong> to keep a design under a
 name, so you can load it again later.</p>
@@ -280,7 +297,8 @@ alt="Rectangle added" />
 </figure>
 <h3 id="images">Images</h3>
 <p>Click <strong>Image</strong> to import a picture from your device.
-Images can be scaled, cropped, and dithered for thermal printing.</p>
+Images can be scaled and dithered for thermal printing. You can also
+paste one from the clipboard with Ctrl/Cmd+V.</p>
 <figure>
 <img src="screenshots/02-adding-elements/06-image-element-added.png"
 alt="Image added" />
@@ -317,8 +335,9 @@ alt="Text modified" />
 <figcaption aria-hidden="true">Text modified</figcaption>
 </figure>
 <h3 id="barcode-properties">Barcode Properties</h3>
-<p>Set the barcode data and format (Code 128, EAN-13, UPC-A, or Code
-39). You can toggle the text display below the barcode.</p>
+<p>Set the barcode data and format (Code 128, EAN-13, or Code 39; the
+mobile editor also offers UPC-A). You can toggle the text display below
+the barcode.</p>
 <figure>
 <img
 src="screenshots/03-element-properties/03-barcode-properties-panel.png"
@@ -371,6 +390,59 @@ alt="Position properties" />
 <figcaption aria-hidden="true">Position properties</figcaption>
 </figure>
 <hr />
+<h2 id="arranging-a-label">Arranging a Label</h2>
+<h3 id="selecting-several-elements">Selecting Several Elements</h3>
+<p>Hold <strong>Shift</strong> and click to select more than one
+element, or use the <strong>Elements</strong> list.
+<strong>Group</strong> keeps them together as one, and
+<strong>Ungroup</strong> separates them again.</p>
+<h3 id="aligning-and-spacing">Aligning and Spacing</h3>
+<p>With two or more elements selected, <strong>Align</strong> lines them
+up by an edge or by their centres. With three or more, it can also space
+them evenly across or down.</p>
+<figure>
+<img src="screenshots/11-align/01-align-dropdown.png"
+alt="Align menu" />
+<figcaption aria-hidden="true">Align menu</figcaption>
+</figure>
+<p>Grouping and aligning are only available in the desktop layout.</p>
+<h3 id="grid-and-rulers">Grid and Rulers</h3>
+<p>Click <strong>Grid</strong> to show a grid, snap elements to it while
+dragging, and show rulers along the label. Spacing uses the unit chosen
+in Print Settings. Snapping only works while the grid is showing, and
+the grid is never printed.</p>
+<figure>
+<img src="screenshots/15-grid/01-grid-and-rulers.png"
+alt="Grid and rulers" />
+<figcaption aria-hidden="true">Grid and rulers</figcaption>
+</figure>
+<hr />
+<h2 id="label-sizes-and-rolls">Label Sizes and Rolls</h2>
+<p>Choose a size from the dropdown at the top. The list changes to suit
+the connected printer. Choose <strong>Custom</strong> to type your own
+width and height, or to make a round label.</p>
+<h3 id="rolls-with-several-labels-side-by-side">Rolls With Several
+Labels Side by Side</h3>
+<p>Choose <strong>Multi-Label Roll</strong> and set the size of one
+label, how many there are across, and the gap between them.</p>
+<p>With <strong>Clone Mode</strong> on, you design one label and it is
+copied to the others. Turn it off to design each position separately. A
+batch run then fills each position with the next record instead of
+repeating the same one across the row.</p>
+<hr />
+<h2 id="saving-and-exporting">Saving and Exporting</h2>
+<ul>
+<li><strong>Save</strong> - Keeps the design in this browser under a
+name</li>
+<li><strong>Load</strong> - Opens a saved design, or imports one from a
+JSON file</li>
+<li><strong>Export</strong> - Downloads the design as JSON, or the label
+as a PDF or PNG</li>
+</ul>
+<p>Saved designs live in this browser only, so clearing its data removes
+them. Export anything important as JSON to keep a copy elsewhere or move
+it to another computer.</p>
+<hr />
 <h2 id="templates-and-batch-printing">Templates and Batch Printing</h2>
 <p>Templates let you print multiple labels with different data - like
 name badges, product labels, or address labels.</p>
@@ -410,8 +482,7 @@ headers should match your field names (e.g.,
 alt="CSV imported" />
 <figcaption aria-hidden="true">CSV imported</figcaption>
 </figure>
-<h3 id="generating-a-numbered-series">Generating a Numbered
-Series</h3>
+<h3 id="generating-a-numbered-series">Generating a Numbered Series</h3>
 <p>To print a run of labels numbered 1 to 100 - serial numbers, asset
 tags, ticket stubs - you do not need a CSV. Put the same field in every
 element that should carry the number, and let the app fill in the
@@ -425,7 +496,8 @@ values.</p>
 Series</strong>.</li>
 </ol>
 <figure>
-<img src="screenshots/07-series-generator/02-series-dialog-configured.png"
+<img
+src="screenshots/07-series-generator/02-series-dialog-configured.png"
 alt="Generate Series dialog" />
 <figcaption aria-hidden="true">Generate Series dialog</figcaption>
 </figure>
@@ -445,9 +517,9 @@ of counting, handy for a batch or lot code.</li>
 <p>Sample values appear under each field as you type, so you can see the
 run before generating it. <strong>Existing data</strong> chooses whether
 the run replaces the current records or is added to them.</p>
-<p>Click <strong>Generate</strong> to fill the table, then <strong>Preview
-Labels</strong> to check the result or <strong>Print All</strong> to
-print the run.</p>
+<p>Click <strong>Generate</strong> to fill the table, then
+<strong>Preview Labels</strong> to check the result or <strong>Print
+All</strong> to print the run.</p>
 <figure>
 <img src="screenshots/07-series-generator/03-generated-records.png"
 alt="Generated records" />
@@ -456,23 +528,25 @@ alt="Generated records" />
 <p>Because the text and the QR code both use <code>{{SN}}</code>, the
 printed number and the code it encodes stay in step on every label.</p>
 <h3 id="checking-that-values-fit">Checking That Values Fit</h3>
-<p>A field renders on the canvas as <code>{{SN}}</code> - six characters,
-regardless of what the real value looks like. Size your text against that
-and a ten-digit serial will overflow the label without warning.</p>
-<p>Open the template panel and click <strong>Show Longest Values</strong>
-under Fit Check. Every templated element switches to the longest value it
-will ever hold, drawn from the records you have loaded, so what you see is
-the worst case. Resize the text until that fits and every label in the run
-fits.</p>
+<p>A field renders on the canvas as <code>{{SN}}</code> - six
+characters, regardless of what the real value looks like. Size your text
+against that and a ten-digit serial will overflow the label without
+warning.</p>
+<p>Open the template panel and click <strong>Show Longest
+Values</strong> under Fit Check. Every templated element switches to the
+longest value it will ever hold, drawn from the records you have loaded,
+so what you see is the worst case. Resize the text until that fits and
+every label in the run fits.</p>
 <figure>
 <img src="screenshots/08-fit-check/01-longest-value-on-canvas.png"
 alt="Fit check on the canvas" />
 <figcaption aria-hidden="true">Fit check on the canvas</figcaption>
 </figure>
-<p>Each element is measured on its own, so a label carrying two different
-fields shows the longest value for each. The properties panel keeps showing
-the real <code>{{SN}}</code> text, so you can still edit the field while the
-canvas previews the data. Click the button again to switch back.</p>
+<p>Each element is measured on its own, so a label carrying two
+different fields shows the longest value for each. The properties panel
+keeps showing the real <code>{{SN}}</code> text, so you can still edit
+the field while the canvas previews the data. Click the button again to
+switch back.</p>
 <p>Fit Check needs data to measure - generate a series or import a CSV
 first.</p>
 <h3 id="previewing-labels">Previewing Labels</h3>
@@ -487,13 +561,22 @@ alt="Preview grid" />
 <p>Click <strong>Print All</strong> to print every label in sequence. A
 progress indicator shows the current label being printed. You can cancel
 at any time.</p>
+<h3 id="finishing-a-stopped-run">Finishing a Stopped Run</h3>
 <p>If a run stops part way, because you cancelled it, the printer
 dropped out or the browser closed, a bar at the top of the window says
 how far it got. Click <strong>Continue</strong> to print only the labels
 that are left.</p>
-<p>LabelForge knows which labels it sent, not which ones came out. If the
-paper ran out first, check the last good label and change the number
+<p>LabelForge knows which labels it sent, not which ones came out. If
+the paper ran out first, check the last good label and change the number
 under <strong>Continue from label</strong> before printing.</p>
+<figure>
+<img src="screenshots/22-resume-run/01-finish-run.png"
+alt="Finishing a stopped run" />
+<figcaption aria-hidden="true">Finishing a stopped run</figcaption>
+</figure>
+<p><strong>Start over</strong> prints the whole run again from the first
+label. Loading another design, importing or generating new data, or
+clicking <strong>New</strong> drops the stopped run.</p>
 <hr />
 <h2 id="print-settings">Print Settings</h2>
 <p>Click the <strong>gear icon</strong> in the toolbar to open print
@@ -504,18 +587,18 @@ alt="Print settings dialog" />
 <figcaption aria-hidden="true">Print settings dialog</figcaption>
 </figure>
 <h3 id="millimetres-or-inches">Millimetres or Inches</h3>
-<p>LabelForge works in millimetres by default. If your label stock is sold in
-inches, set <strong>Units</strong> to <code>Inches (in)</code> in Print
-Settings.</p>
+<p>LabelForge works in millimetres by default. If your label stock is
+sold in inches, set <strong>Units</strong> to <code>Inches (in)</code>
+in Print Settings.</p>
 <p>The size dropdown then leads with common inch stock - 4x6, 4x3, 4x2,
 3x2, 2.25x1.25, 2x1, 1.5x1, 1x1 and 1x0.5 - filtered to the sizes your
-printer is wide enough to print, so a 48mm mini printer will not offer you a
-4-inch label. Your printer's metric presets stay below, relabelled in
-inches. Custom sizes accept decimals, so a 2.25 inch label can be typed as
-<code>2.25</code>.</p>
-<p>The setting only changes how sizes are displayed and entered. Labels are
-stored and printed at exactly the same dimensions either way, so switching
-units never resizes a design.</p>
+printer is wide enough to print, so a 48mm mini printer will not offer
+you a 4-inch label. Your printer’s metric presets stay below, relabelled
+in inches. Custom sizes accept decimals, so a 2.25 inch label can be
+typed as <code>2.25</code>.</p>
+<p>The setting only changes how sizes are displayed and entered. Labels
+are stored and printed at exactly the same dimensions either way, so
+switching units never resizes a design.</p>
 <h3 id="choosing-a-printer-model">Choosing a Printer Model</h3>
 <p>The <strong>Printer Model</strong> dropdown lists all supported
 printers. The default is <strong>Auto-detect</strong>, which identifies
@@ -632,5 +715,63 @@ alt="After reset" />
 </figure>
 <p>All custom and modified printer definitions are saved in your
 browser’s localStorage and persist across sessions.</p>
+<hr />
+<h2 id="keyboard-shortcuts">Keyboard Shortcuts</h2>
+<p>On a Mac, use Cmd instead of Ctrl. Press <strong>?</strong> in the
+app to see this list.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Shortcut</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Ctrl + Z</td>
+<td>Undo</td>
+</tr>
+<tr class="even">
+<td>Ctrl + Shift + Z</td>
+<td>Redo</td>
+</tr>
+<tr class="odd">
+<td>Ctrl + C</td>
+<td>Copy the selection</td>
+</tr>
+<tr class="even">
+<td>Ctrl + V</td>
+<td>Paste an image from the clipboard, or the copied elements</td>
+</tr>
+<tr class="odd">
+<td>Ctrl + D</td>
+<td>Duplicate</td>
+</tr>
+<tr class="even">
+<td>Ctrl + G</td>
+<td>Group</td>
+</tr>
+<tr class="odd">
+<td>Ctrl + Shift + G</td>
+<td>Ungroup</td>
+</tr>
+<tr class="even">
+<td>Delete or Backspace</td>
+<td>Delete</td>
+</tr>
+<tr class="odd">
+<td>Arrow keys</td>
+<td>Move by 1 pixel</td>
+</tr>
+<tr class="even">
+<td>Shift + Arrow keys</td>
+<td>Move by 10 pixels</td>
+</tr>
+<tr class="odd">
+<td>Shift + Click</td>
+<td>Add to the selection</td>
+</tr>
+</tbody>
+</table>
 </body>
 </html>

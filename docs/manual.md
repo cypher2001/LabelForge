@@ -7,9 +7,13 @@ A guide to designing and printing labels with the LabelForge label designer.
 1. [Getting Started](#getting-started)
 2. [Adding Elements](#adding-elements)
 3. [Element Properties](#element-properties)
-4. [Templates and Batch Printing](#templates-and-batch-printing)
-5. [Print Settings](#print-settings)
-6. [Custom Printer Definitions](#custom-printer-definitions)
+4. [Arranging a Label](#arranging-a-label)
+5. [Label Sizes and Rolls](#label-sizes-and-rolls)
+6. [Saving and Exporting](#saving-and-exporting)
+7. [Templates and Batch Printing](#templates-and-batch-printing)
+8. [Print Settings](#print-settings)
+9. [Custom Printer Definitions](#custom-printer-definitions)
+10. [Keyboard Shortcuts](#keyboard-shortcuts)
 
 ---
 
@@ -23,13 +27,23 @@ Open the app in Chrome, Edge, or another Chromium-based browser. The app works o
 
 The interface has three main areas:
 
-- **Toolbar** (top) - Buttons to add elements, undo/redo, arrange layers, save/load, and export
+- **Toolbar** (top) - Buttons to add elements, undo/redo, arrange, start from a template, save/load, and export. Buttons that do not apply to the current selection are dimmed
 - **Canvas** (center) - Your label design area with zoom controls
 - **Properties Panel** (right) - Edit the selected element's properties
 
 ![Interface overview](screenshots/01-getting-started/02-interface-overview.png)
 
-The coloured dots at the top change the colour of the window. On smaller screens, use **Colorway** in Print Settings instead.
+### Colours and Dark Mode
+
+The coloured dots at the top change the colour of the window. On smaller screens, use **Colorway** in Print Settings instead. The moon button switches to dark mode. Both choices are remembered, and neither affects what is printed.
+
+![Dark mode](screenshots/13-theme/02-dark.png)
+
+### Starting From a Template
+
+Click **Templates** to start from a ready-made design: an asset tag, shipping label, cable label or storage jar. Designs you have saved appear below them.
+
+![Template gallery](screenshots/16-gallery/01-gallery.png)
 
 ### Your Work Is Kept
 
@@ -79,7 +93,7 @@ Click **Shape** to open the shape menu, then pick from rectangle, ellipse, trian
 
 ### Images
 
-Click **Image** to import a picture from your device. Images can be scaled, cropped, and dithered for thermal printing.
+Click **Image** to import a picture from your device. Images can be scaled and dithered for thermal printing. You can also paste one from the clipboard with Ctrl/Cmd+V.
 
 ![Image added](screenshots/02-adding-elements/06-image-element-added.png)
 
@@ -107,7 +121,7 @@ Change the text content in the textarea and adjust styling with the buttons and 
 
 ### Barcode Properties
 
-Set the barcode data and format (Code 128, EAN-13, UPC-A, or Code 39). You can toggle the text display below the barcode.
+Set the barcode data and format (Code 128, EAN-13, or Code 39; the mobile editor also offers UPC-A). You can toggle the text display below the barcode.
 
 ![Barcode properties](screenshots/03-element-properties/03-barcode-properties-panel.png)
 
@@ -134,6 +148,50 @@ Choose the shape type, fill style (solid, dithered grayscale, or none), stroke c
 All elements share position (X, Y), size (Width, Height), and rotation controls at the top of the properties panel. You can type exact values or drag elements on the canvas.
 
 ![Position properties](screenshots/03-element-properties/09-position-properties.png)
+
+---
+
+## Arranging a Label
+
+### Selecting Several Elements
+
+Hold **Shift** and click to select more than one element, or use the **Elements** list. **Group** keeps them together as one, and **Ungroup** separates them again.
+
+### Aligning and Spacing
+
+With two or more elements selected, **Align** lines them up by an edge or by their centres. With three or more, it can also space them evenly across or down.
+
+![Align menu](screenshots/11-align/01-align-dropdown.png)
+
+Grouping and aligning are only available in the desktop layout.
+
+### Grid and Rulers
+
+Click **Grid** to show a grid, snap elements to it while dragging, and show rulers along the label. Spacing uses the unit chosen in Print Settings. Snapping only works while the grid is showing, and the grid is never printed.
+
+![Grid and rulers](screenshots/15-grid/01-grid-and-rulers.png)
+
+---
+
+## Label Sizes and Rolls
+
+Choose a size from the dropdown at the top. The list changes to suit the connected printer. Choose **Custom** to type your own width and height, or to make a round label.
+
+### Rolls With Several Labels Side by Side
+
+Choose **Multi-Label Roll** and set the size of one label, how many there are across, and the gap between them.
+
+With **Clone Mode** on, you design one label and it is copied to the others. Turn it off to design each position separately. A batch run then fills each position with the next record instead of repeating the same one across the row.
+
+---
+
+## Saving and Exporting
+
+- **Save** - Keeps the design in this browser under a name
+- **Load** - Opens a saved design, or imports one from a JSON file
+- **Export** - Downloads the design as JSON, or the label as a PDF or PNG
+
+Saved designs live in this browser only, so clearing its data removes them. Export anything important as JSON to keep a copy elsewhere or move it to another computer.
 
 ---
 
@@ -213,9 +271,15 @@ Click **Preview** to see all your labels rendered with the data. Click any thumb
 
 Click **Print All** to print every label in sequence. A progress indicator shows the current label being printed. You can cancel at any time.
 
+### Finishing a Stopped Run
+
 If a run stops part way, because you cancelled it, the printer dropped out or the browser closed, a bar at the top of the window says how far it got. Click **Continue** to print only the labels that are left.
 
 LabelForge knows which labels it sent, not which ones came out. If the paper ran out first, check the last good label and change the number under **Continue from label** before printing.
+
+![Finishing a stopped run](screenshots/22-resume-run/01-finish-run.png)
+
+**Start over** prints the whole run again from the first label. Loading another design, importing or generating new data, or clicking **New** drops the stopped run.
 
 ---
 
@@ -311,3 +375,23 @@ Click **Edit** on any built-in printer to override its settings. Modified built-
 ![After reset](screenshots/06-custom-printers/08-after-reset.png)
 
 All custom and modified printer definitions are saved in your browser's localStorage and persist across sessions.
+
+---
+
+## Keyboard Shortcuts
+
+On a Mac, use Cmd instead of Ctrl. Press **?** in the app to see this list.
+
+| Shortcut | Action |
+|----------|--------|
+| Ctrl + Z | Undo |
+| Ctrl + Shift + Z | Redo |
+| Ctrl + C | Copy the selection |
+| Ctrl + V | Paste an image from the clipboard, or the copied elements |
+| Ctrl + D | Duplicate |
+| Ctrl + G | Group |
+| Ctrl + Shift + G | Ungroup |
+| Delete or Backspace | Delete |
+| Arrow keys | Move by 1 pixel |
+| Shift + Arrow keys | Move by 10 pixels |
+| Shift + Click | Add to the selection |

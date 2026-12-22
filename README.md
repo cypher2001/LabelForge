@@ -33,9 +33,9 @@ A full walkthrough with screenshots lives in the [user manual](docs/manual.md), 
 
 ## Features
 
-**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code128, EAN-13, UPC-A, Code39), QR codes, and shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills.
+**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code 128, EAN-13 and Code 39, plus UPC-A in the mobile editor), QR codes, and shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills.
 
-**Editing** - Drag to move, corner/edge resize handles, rotation. Multi-select (Shift+click on the canvas or in the Elements list), grouping (Ctrl/Cmd+G), undo/redo, keyboard nudge, layer ordering, clipboard image paste (Ctrl/Cmd+V).
+**Editing** - Drag to move, corner/edge resize handles, rotation. Multi-select (Shift+click on the canvas or in the Elements list), grouping (Ctrl/Cmd+G), undo/redo, keyboard nudge, layer ordering, copy and paste, including images from the clipboard (Ctrl/Cmd+C, Ctrl/Cmd+V).
 
 **Align & Distribute** - With two or more elements selected, the **Align** toolbar button lines them up by left, centre, right, top, middle or bottom edge. With three or more, it can also space them evenly across or down, equalising the gaps between elements rather than between their centres, so uneven sizes still look evenly spaced. Alignment uses each element's visual bounding box, so rotated elements line up by what you see.
 
@@ -43,7 +43,7 @@ A full walkthrough with screenshots lives in the [user manual](docs/manual.md), 
 
 **Millimetres or Inches** - Set **Units** in Print Settings. Inch mode offers common US stock as presets (4x6, 4x3, 4x2, 3x2, 2.25x1.25, 2x1, 1.5x1, 1x1, 1x0.5), filtered to what your printer is wide enough to print, and custom sizes accept decimals like `2.25`. Only the display and input change - designs are stored and printed at identical dimensions either way, so switching units never resizes anything.
 
-**Templates & Batch Printing** - Variable fields with `{{FieldName}}` syntax, CSV import and export, preview grid, and batch printing with progress tracking and per-label copies.
+**Templates & Batch Printing** - Variable fields with `{{FieldName}}` syntax, CSV import and export, preview grid, and batch printing with progress tracking and per-label copies. A run that stops part way can be finished without repeating labels.
 
 **Incremental Numbering** - Print a run of sequentially numbered labels without building a CSV, and pick up where the last run finished rather than reissuing numbers already stuck to something. See [Numbered Label Runs](#numbered-label-runs) below.
 
@@ -125,7 +125,7 @@ Then **Preview Labels** to check the result, or **Print All** to print the run w
 | M03 | 53mm (432px) | Mini sticker printer |
 | T02 | 48mm (384px) | Mini sticker printer |
 | M04S / M04AS | 53/80/110mm | 300 DPI multi-width printer (select paper size in settings) |
-| M110 / M120 | 48mm (384px) | Narrow label makers |
+| M110 / M110S / M120 | 48mm (384px) | Narrow label makers; choose M110S yourself in Print Settings, as it does not advertise its model name |
 | M200 / M250 | 75mm (608px) | Mid-size labels |
 | M220 / M221 | 72mm (576px) | Wide labels |
 | M260 | 72mm (576px) | Wide label maker |
@@ -158,11 +158,13 @@ Built-in definitions are loaded from `printers.json` at startup.
 | `Ctrl/Cmd + D` | Duplicate selected |
 | `Ctrl/Cmd + G` | Group selected |
 | `Ctrl/Cmd + Shift + G` | Ungroup |
-| `Ctrl/Cmd + V` | Paste image from clipboard |
+| `Ctrl/Cmd + C` | Copy selected |
+| `Ctrl/Cmd + V` | Paste an image from the clipboard, or the copied elements |
 | `Delete / Backspace` | Delete selected |
 | `Arrow keys` | Nudge by 1px |
 | `Shift + Arrow keys` | Nudge by 10px |
 | `Shift + Click` | Add to selection |
+| `?` | Show the shortcuts in the app |
 
 ## Connection Tips
 
@@ -182,6 +184,7 @@ labelforge/
 │       ├── storage.js     # localStorage persistence
 │       ├── draft.js       # Autosaved label, kept in IndexedDB
 │       ├── print-run.js   # Progress of a batch, so a stopped run can be finished
+│       ├── starters.js    # Built-in template gallery designs
 │       ├── templates.js   # Fields, CSV, expressions, series generation
 │       ├── units.js       # Millimetre/inch conversion and formatting
 │       ├── ble.js         # Web Bluetooth transport
@@ -215,6 +218,8 @@ npx playwright install chromium   # first run only
 npm test                          # headless
 npm run test:headed               # watch it drive the browser
 ```
+
+Printing is tested against a simulated Bluetooth printer (`tests/helpers/fake-printer.ts`), which runs the real pairing and protocol code but cannot show how a real device behaves. Try printing changes on hardware too.
 
 The suite starts its own static server on port 8081, so nothing needs to be running first. It doubles as the screenshot generator for the user manual - running it rewrites the images under `docs/screenshots/`, so check those diffs before committing them.
 

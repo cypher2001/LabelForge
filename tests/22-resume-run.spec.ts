@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { waitForAppReady, dismissInfoDialog, dismissCompatibilityWarning } from './helpers/app';
+import { waitForAppReady, dismissInfoDialog, dismissCompatibilityWarning, screenshot } from './helpers/app';
 import { installFakePrinter, printedLabels } from './helpers/fake-printer';
 
 const open = async (page: Page) => {
@@ -63,6 +63,7 @@ test.describe('Finishing a stopped run', () => {
     await expect(page.locator('#resume-summary')).toContainText('2 of 5 labels');
     await expect(page.locator('#resume-from')).toHaveValue('3');
     await expect(page.locator('#resume-name')).toHaveText('SN-3');
+    await screenshot(page, '22-resume-run', 1, 'finish-run');
 
     await page.click('#resume-continue');
     await expect.poll(() => count(page), { timeout: 20_000 }).toBe(5);
