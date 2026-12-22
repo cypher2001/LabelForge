@@ -49,6 +49,15 @@ test.describe.serial('Template gallery', () => {
     }
   });
 
+  test('thumbnails are drawn at the resolution of the screen', async ({ page }) => {
+    await page.click('#gallery-btn');
+    await page.waitForTimeout(800);
+    const ratios = await page.locator('.gallery-thumb').evaluateAll(els =>
+      els.map(el => (el as HTMLCanvasElement).width / el.getBoundingClientRect().width / devicePixelRatio));
+    expect(ratios).toHaveLength(12);
+    for (const ratio of ratios) expect(ratio).toBeCloseTo(1, 1);
+  });
+
   test('picking a starter loads its elements and label size', async ({ page }) => {
     await page.click('#gallery-btn');
     await page.waitForTimeout(500);

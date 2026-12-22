@@ -2388,17 +2388,19 @@ function renderThumbnail(canvas, elements, labelSize) {
   const width = Math.max(1, Math.round(labelW * scale));
   const height = Math.max(1, Math.round(labelH * scale));
 
-  canvas.width = width;
-  canvas.height = height;
+  // Drawn at the screen's own resolution, or it looks soft on a sharp display
+  const density = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.round(width * density);
+  canvas.height = Math.round(height * density);
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
 
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.save();
-  ctx.scale(scale, scale);
+  ctx.scale(scale * density, scale * density);
   try {
     state.renderer.renderAllToContext(ctx, elements, []);
   } catch (error) {
