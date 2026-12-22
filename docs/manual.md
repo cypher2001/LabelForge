@@ -213,6 +213,10 @@ Click **Preview** to see all your labels rendered with the data. Click any thumb
 
 Click **Print All** to print every label in sequence. A progress indicator shows the current label being printed. You can cancel at any time.
 
+If a run stops part way, because you cancelled it, the printer dropped out or the browser closed, a bar at the top of the window says how far it got. Click **Continue** to print only the labels that are left.
+
+LabelForge knows which labels it sent, not which ones came out. If the paper ran out first, check the last good label and change the number under **Continue from label** before printing.
+
 ---
 
 ## Print Settings

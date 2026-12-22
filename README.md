@@ -112,6 +112,8 @@ Click **Generate** to fill the table. Before printing, hit **Show Longest Values
 
 Then **Preview Labels** to check the result, or **Print All** to print the run with a progress bar you can cancel.
 
+**If a run stops part way** - you cancel it, the printer drops out, or the browser closes - a bar at the top says how far it got, and is still there after a reload. **Continue** prints only the labels that are left. The app knows what it sent, not what came out, so if the paper ran out first you can go back to the last good label before continuing.
+
 ## Supported Printers
 
 | Model | Width | Notes |
@@ -179,6 +181,7 @@ labelforge/
 │       ├── handles.js     # Selection handles
 │       ├── storage.js     # localStorage persistence
 │       ├── draft.js       # Autosaved label, kept in IndexedDB
+│       ├── print-run.js   # Progress of a batch, so a stopped run can be finished
 │       ├── templates.js   # Fields, CSV, expressions, series generation
 │       ├── units.js       # Millimetre/inch conversion and formatting
 │       ├── ble.js         # Web Bluetooth transport
@@ -244,6 +247,7 @@ If LabelForge is useful to you, consider [supporting HackerHomeLab on Ko-fi](htt
 LabelForge keeps the original's printer support and design tools, and adds production-run features, unit and layout precision, a rebuilt interface, and a much wider safety net:
 
 - **Incremental numbering** - print a run of sequentially numbered labels without building a CSV, and resume where the last run finished rather than reissuing numbers already stuck to something
+- **Finish a stopped run** - print only the labels that are left after a cancel, a lost connection or a reload
 - **Fit Check** - render each element with the longest value it will ever hold, so a design that fits under it fits every label in the run
 - **Millimetres or inches** - inch presets for common US stock, display-only, so switching units never resizes a design
 - **Align & distribute** - edge alignment and even spacing by visual bounding box, so rotated elements line up by what you see
@@ -254,7 +258,7 @@ LabelForge keeps the original's printer support and design tools, and adds produ
 - **Rebuilt toolbar and empty state** - labelled clusters instead of one flat row of eighteen buttons, and a blank label that offers a starting point
 - **CSV export and per-label copies** added to the existing template and batch printing
 - **Honest mobile scope** - the original claimed complete parity; grouping and align are desktop-only and now say so
-- **Tests grown from 6 spec files to 21**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
+- **Tests grown from 6 spec files to 22**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
 - **An actual licence** - MIT, plus a NOTICE recording what this derives from
 
 ## Acknowledgements

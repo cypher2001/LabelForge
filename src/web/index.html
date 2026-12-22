@@ -305,8 +305,8 @@
       background-size: 16px 16px;
     }
     @media (min-width: 768px) {
-      .lf-toolbar, #zone-toolbar { margin: 0 16px; border-radius: 14px; }
-      #zone-toolbar { margin-top: 10px; }
+      .lf-toolbar, #zone-toolbar, #run-bar { margin: 0 16px; border-radius: 14px; }
+      #zone-toolbar, #run-bar { margin-top: 10px; }
       .lf-main { gap: 12px; padding: 12px 16px 6px; }
       .lf-main > .lf-panel { border-radius: 14px; }
     }
@@ -1128,6 +1128,15 @@
         <span id="template-toolbar-label" class="hidden sm:inline">Manage Data</span>
       </button>
     </div>
+  </div>
+
+  <!-- Offered when a print run stopped before the last label -->
+  <div id="run-bar" class="lf-panel hidden flex items-center gap-2 px-3 sm:px-4 py-2 flex-shrink-0" role="status">
+    <span id="run-bar-text" class="flex-1 min-w-0 text-sm text-gray-900"></span>
+    <button id="run-bar-continue" class="flex-shrink-0 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium">Continue</button>
+    <button id="run-bar-discard" class="flex-shrink-0 p-1.5 text-gray-500 hover:text-gray-700" title="Forget this print run" aria-label="Forget this print run">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
   </div>
 
   <!-- Multi-Label Zone Toolbar (hidden by default, desktop only) -->
@@ -2495,6 +2504,32 @@
     </div>
   </div>
 
+  <!-- Resume a stopped print run -->
+  <div id="resume-dialog" class="fixed inset-0 bg-black/50 hidden flex items-center justify-center z-50 p-4" role="dialog" aria-labelledby="resume-title">
+    <div class="bg-white rounded-xl shadow-xl p-5 w-full max-w-sm">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="resume-title" class="text-lg font-semibold text-gray-900">Finish this print run?</h3>
+        <button id="resume-close" class="text-gray-400 hover:text-gray-600" aria-label="Close">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p id="resume-reason" class="hidden text-sm text-red-600 mb-2"></p>
+      <p id="resume-summary" class="text-sm text-gray-700"></p>
+      <p class="text-sm text-gray-500 mt-2">Sent is not always printed: the paper may have run out first. Check the last good label, and go back if you need to.</p>
+      <div class="flex items-center gap-2 mt-4 text-sm text-gray-700">
+        <label for="resume-from">Continue from label</label>
+        <input id="resume-from" type="number" min="1" step="1" class="w-20 px-2 py-1.5 border border-gray-300 rounded-lg">
+        <span id="resume-total"></span>
+      </div>
+      <p id="resume-name" class="text-sm font-semibold text-gray-900 mt-2 truncate"></p>
+      <p id="resume-copies" class="hidden text-sm text-gray-500 mt-1"></p>
+      <div class="flex gap-2 mt-5">
+        <button id="resume-start-over" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm text-gray-700">Start over</button>
+        <button id="resume-continue" class="flex-1 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium disabled:opacity-40">Continue</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile Menu Overlay -->
   <div id="mobile-menu-overlay" class="mobile-only mobile-hidden fixed inset-0 z-[60]">
     <!-- Backdrop -->
@@ -2816,7 +2851,7 @@
     pdfjsModule.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
     window.pdfjsLib = pdfjsModule;
   </script>
-  <script type="module" src="app.js?v=173"></script>
+  <script type="module" src="app.js?v=174"></script>
   <script>
     // Show body once styles are ready
     requestAnimationFrame(() => {

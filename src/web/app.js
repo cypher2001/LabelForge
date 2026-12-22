@@ -8,6 +8,7 @@ import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=119';
 import { STARTERS, getStarter } from './starters.js?v=1';
 import { BLETransport } from './ble.js?v=105';
 import { saveDraft, loadDraft } from './draft.js?v=1';
+import { createRun, isResumable, recordCopy, finishRecords, moveTo, syncRun, compareToRun, serializeRun, restoreRun } from './print-run.js?v=1';
 import { USBTransport } from './usb.js?v=102';
 import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=132';
 import {
@@ -198,6 +199,7 @@ const state = {
   currentPreviewIndex: 0, // Current label index in full preview
   seriesConfig: {},       // Series generator settings, keyed by field name
   seriesMemory: {},       // Where each field's last printed run ended
+  printRun: null,         // A batch that is printing or stopped part way (print-run.js)
   seriesSource: null,     // Configs that produced the current template data
   worstCasePreview: false, // Render each element's longest value, for sizing
   grid: {                 // Design grid, spacing in millimetres
@@ -1450,6 +1452,7 @@ function render() {
   state.renderer.renderAll(elementsToRender, state.selectedIds, state.alignmentGuides);
   updateEmptyState();
   drawRulers();
+  updateRunBar();
   scheduleDraft();
 }
 
@@ -1503,6 +1506,7 @@ function serializeDraft() {
     name: state.currentDesignName,
     selectedRecords: state.selectedRecords,
     seriesSource: state.seriesSource,
+    printRun: serializeRun(syncRun(state.printRun, state.templateData), state.templateData),
   });
 }
 
@@ -1571,6 +1575,7 @@ async function restoreDraft() {
         state.selectedRecords = draft.selectedRecords.filter(i => i < state.templateData.length);
       }
       state.seriesSource = draft.seriesSource || null;
+      state.printRun = restoreRun(draft.printRun, state.templateData);
       zoomToFitIfNeeded();
       render();
       if (draft.elements.length > 0) {
@@ -1908,6 +1913,7 @@ function deselectAllRecords() {
  * Update the template data table in the dialog
  */
 function updateTemplateDataTable() {
+  updateRunBar();
   scheduleDraft();
   const tableBody = $('#template-data-body');
   const emptyState = $('#template-data-empty');
@@ -3081,43 +3087,102 @@ function navigatePreview(direction) {
 }
 
 /**
- * Print batch of labels
+ * Render elements the way the connected printer needs them
+ *
+ * Every print path goes through here. They used to carry a copy each, and
+ * batch runs missed the DPI, so labels came out small on 300 DPI printers.
+ * @param {Array} elements - With fields and expressions already filled in
+ */
+function rasterizeForPrinter(elements) {
+  const { printerModel } = state.printSettings;
+  const deviceName = state.transport.getDeviceName?.() || '';
+
+  // Force threshold mode for TSPL printers (shipping labels need crisp barcodes)
+  // Auto-detection can incorrectly choose dithering due to anti-aliased edges
+  let ditherMode = getDitherMode(elements);
+  if (ditherMode === 'auto' && isTSPLPrinter(deviceName, printerModel)) {
+    ditherMode = 'threshold';
+  }
+
+  // Rotated printers like D-series and P12 take the raw format
+  if (isRotatedPrinter(deviceName, printerModel)) {
+    return state.renderer.getRasterDataRaw(elements, ditherMode);
+  }
+  return state.renderer.getRasterData(
+    elements,
+    getPrinterWidthBytes(deviceName, printerModel),
+    getPrinterDpi(deviceName, printerModel),
+    ditherMode,
+    getPrinterAlignment(deviceName, printerModel)
+  );
+}
+
+// True from the moment a batch starts connecting until it stops
+let batchRunning = false;
+
+/** How many records one printed row uses up */
+function recordsPerRow() {
+  const { enabled, cloneMode, labelsAcross } = state.multiLabel;
+  return enabled && !cloneMode ? labelsAcross : 1;
+}
+
+/** "1 label", "2 labels" */
+function labelCount(n) {
+  return `${n} label${n !== 1 ? 's' : ''}`;
+}
+
+/**
+ * Print the ticked records, or all of them if none are ticked
  */
 async function handleBatchPrint() {
-  const recordsToPrint = state.selectedRecords.length > 0
+  const indices = state.selectedRecords.length > 0
     ? state.selectedRecords
     : state.templateData.map((_, i) => i);
+  const records = indices.map(i => state.templateData[i]).filter(Boolean);
 
-  if (recordsToPrint.length === 0) {
+  if (records.length === 0) {
     showToast('No records selected to print', 'warning');
     return;
   }
 
+  state.printRun = syncRun(state.printRun, state.templateData);
+  const relation = state.printRun ? compareToRun(state.printRun, records) : 'separate';
+
+  if (relation === 'overlap') {
+    // Starting from the top would repeat labels that are already printed
+    showResumeDialog({ startOver: records });
+    return;
+  }
+
+  // Reprinting a spoiled label should not lose the place in the main run
+  await runBatch(createRun(records), { keep: relation !== 'reprint' });
+}
+
+/**
+ * Print whatever is left of a run
+ * @param {Object} run - From print-run.js
+ * @param {Object} options
+ * @param {boolean} options.keep - Remember this run if it stops part way
+ */
+async function runBatch(run, { keep = true } = {}) {
+  if (batchRunning) return;
+  batchRunning = true;
+
   const btn = $('#template-print-btn');
-  const originalText = btn.textContent;
-  const { density, copies, feed, printerModel } = state.printSettings;
-
-  // Calculate total prints based on multi-label mode
-  const isMultiLabel = state.multiLabel.enabled;
-  const cloneMode = state.multiLabel.cloneMode;
-  const labelsAcross = state.multiLabel.labelsAcross;
-
-  // In multi-label mode with clone mode OFF, records fill zones sequentially
-  // So N records with M zones = ceil(N/M) rows to print
-  const totalRecords = recordsToPrint.length;
-  const totalRows = isMultiLabel && !cloneMode
-    ? Math.ceil(totalRecords / labelsAcross)
-    : totalRecords;
-
-  // Rows finished, tracked outside the try so a failure part way through
-  // still records the labels that did reach the printer
-  let completedRows = 0;
+  const { density, feed, printerModel } = state.printSettings;
+  const copies = Math.max(1, parseInt(state.printSettings.copies, 10) || 1);
+  const { enabled: isMultiLabel, labelsAcross } = state.multiLabel;
+  const perRow = recordsPerRow();
+  const total = run.records.length;
+  let failure = null;
+  let connected = false;
 
   try {
     btn.disabled = true;
 
     // Ensure connected
     if (!state.transport || !state.transport.isConnected()) {
+      const dataDialogOpen = !$('#template-data-dialog').classList.contains('hidden');
       hideTemplateDataDialog();
       setStatus('Connecting...');
       await handleConnect();
@@ -3125,123 +3190,225 @@ async function handleBatchPrint() {
       if (!state.transport || !state.transport.isConnected()) {
         throw new Error('Please connect to printer first');
       }
-      showTemplateDataDialog();
+      if (dataDialogOpen) showTemplateDataDialog();
     }
 
-    // Show progress modal
-    const labelText = isMultiLabel && !cloneMode
-      ? `Printing ${totalRows} Row${totalRows !== 1 ? 's' : ''} (${totalRecords} labels)`
-      : `Printing ${totalRecords} Label${totalRecords !== 1 ? 's' : ''}`;
-    showPrintProgress(labelText, totalRows);
+    connected = true;
+    if (keep) state.printRun = run;
 
-    for (let rowIndex = 0; rowIndex < totalRows; rowIndex++) {
-      // Check for cancellation
-      if (isPrintCancelled()) {
-        showToast(`Printing cancelled after ${rowIndex} row${rowIndex !== 1 ? 's' : ''}`, 'warning');
-        break;
-      }
+    showPrintProgress(`Printing ${labelCount(total - run.done)}`, total);
 
-      let substitutedElements;
+    while (run.done < total && !isPrintCancelled()) {
+      const rowRecords = run.records.slice(run.done, run.done + perRow);
+      const through = run.done + rowRecords.length;
 
-      if (isMultiLabel && !cloneMode) {
-        // Clone mode OFF: Different record per zone
-        // Get records for this row (up to labelsAcross records)
-        const startIdx = rowIndex * labelsAcross;
-        const rowRecords = [];
-        for (let z = 0; z < labelsAcross; z++) {
-          const recordIdx = startIdx + z;
-          if (recordIdx < recordsToPrint.length) {
-            rowRecords[z] = state.templateData[recordsToPrint[recordIdx]];
-          }
-          // If no more records, zone will be empty (no substitution)
-        }
-        substitutedElements = substituteFieldsByZone(state.elements, rowRecords, labelsAcross);
+      // Clone mode off: a different record per zone. Zones past the last
+      // record are left empty. Otherwise one record fills the whole row
+      const filled = isMultiLabel && perRow > 1
+        ? substituteFieldsByZone(state.elements, rowRecords, labelsAcross)
+        : substituteFields(state.elements, rowRecords[0]);
+      const rasterData = rasterizeForPrinter(evaluateExpressions(filled));
 
-        updatePrintProgress(rowIndex + 1, totalRows, `Printing row ${rowIndex + 1}...`);
-        btn.textContent = `Printing row ${rowIndex + 1}/${totalRows}...`;
-      } else {
-        // Clone mode ON or single-label: Same data for all zones
-        const recordIndex = recordsToPrint[rowIndex];
-        const record = state.templateData[recordIndex];
-        substitutedElements = substituteFields(state.elements, record);
+      const what = rowRecords.length > 1 ? `labels ${run.done + 1}-${through}` : `label ${through}`;
+      updatePrintProgress(through, total, `Printing ${what}...`);
 
-        updatePrintProgress(rowIndex + 1, totalRows, `Printing label ${rowIndex + 1}...`);
-        btn.textContent = `Printing ${rowIndex + 1}/${totalRows}...`;
-      }
-
-      // Evaluate instant expressions (date/time, etc.)
-      const mergedElements = evaluateExpressions(substitutedElements);
-
-      // Render to raster (use raw format for rotated printers like D-series and P12)
-      const deviceName = state.transport.getDeviceName?.() || '';
-      const printerWidth = getPrinterWidthBytes(deviceName, printerModel);
-      const printerAlignment = getPrinterAlignment(deviceName, printerModel);
-      // Force threshold mode for TSPL printers (shipping labels need crisp barcodes)
-      let ditherMode = getDitherMode(mergedElements);
-      if (ditherMode === 'auto' && isTSPLPrinter(deviceName, printerModel)) {
-        ditherMode = 'threshold';
-      }
-      const rasterData = isRotatedPrinter(deviceName, printerModel)
-        ? state.renderer.getRasterDataRaw(mergedElements, ditherMode)
-        : state.renderer.getRasterData(mergedElements, printerWidth, 203, ditherMode, printerAlignment);
-
-      // Print, repeating for each requested copy
-      for (let copy = 1; copy <= copies; copy++) {
-        const copyText = copies > 1 ? ` copy ${copy}/${copies}` : '';
+      while (run.copiesDone < copies && !isPrintCancelled()) {
+        const copyText = copies > 1 ? ` copy ${run.copiesDone + 1}/${copies}` : '';
 
         await print(state.transport, rasterData, {
           isBLE: state.connectionType === 'ble',
-          deviceName,
+          deviceName: state.transport.getDeviceName?.() || '',
           printerModel,
           density,
           feed,
           continuous: !!(state.labelSize?.continuous),
           onProgress: (progress) => {
-            updatePrintProgress(rowIndex + 1, totalRows, `Sending data${copyText}... ${progress}%`);
+            if (isPrintCancelled()) return;
+            updatePrintProgress(through, total, `Sending ${what}${copyText}... ${progress}%`);
           },
         });
 
-        if (copy < copies && !isPrintCancelled()) {
-          await new Promise(r => setTimeout(r, 500));
-        }
-        if (isPrintCancelled()) break;
+        recordCopy(run, rowRecords.length);
+        if (run.copiesDone >= copies) break;
+        await new Promise(r => setTimeout(r, 500));
       }
 
-      completedRows = rowIndex + 1;
+      if (run.copiesDone >= copies) finishRecords(run, rowRecords.length);
 
-      // Delay between prints
-      if (rowIndex < totalRows - 1 && !isPrintCancelled()) {
-        updatePrintProgress(rowIndex + 1, totalRows, 'Waiting...');
+      // Saved after every row, not at the end: a crash or a closed laptop
+      // would otherwise lose the place and issue the same numbers again
+      recordSeriesProgress(run.records.slice(0, run.reached));
+      scheduleDraft();
+
+      if (run.done < total && !isPrintCancelled()) {
+        updatePrintProgress(through, total, 'Waiting...');
         await new Promise(r => setTimeout(r, 500));
       }
     }
-
-    if (!isPrintCancelled()) {
-      const successMsg = isMultiLabel && !cloneMode
-        ? `Printed ${totalRows} row${totalRows !== 1 ? 's' : ''} (${totalRecords} labels)!`
-        : `Printed ${totalRecords} label${totalRecords !== 1 ? 's' : ''}!`;
-      showToast(successMsg, 'success');
-      setStatus(successMsg);
-    }
-    btn.textContent = originalText;
-
   } catch (error) {
-    logError(error, 'handleBatchPrint');
-    setStatus(error.message || 'Print failed');
-    btn.textContent = originalText;
+    logError(error, 'runBatch');
+    failure = error.message || 'Print failed';
+
+    // USB does not notice an unplugged cable until it is told to let go
+    if (state.connectionType === 'usb' && state.transport?.isConnected()) {
+      await state.transport.disconnect();
+    }
+    if (!state.transport?.isConnected()) {
+      updateConnectionStatus(false);
+      // The write that was cut off fails in whatever way the browser words it
+      if (connected) failure = 'The printer disconnected';
+    }
   } finally {
     btn.disabled = false;
+    batchRunning = false;
     hidePrintProgress();
-
-    // Advance the remembered series position by whatever actually printed
-    const recordsPerRow = isMultiLabel && !cloneMode ? labelsAcross : 1;
-    const printedCount = Math.min(completedRows * recordsPerRow, recordsToPrint.length);
-    const printedRecords = recordsToPrint
-      .slice(0, printedCount)
-      .map(index => state.templateData[index])
-      .filter(Boolean);
-    recordSeriesProgress(printedRecords);
   }
+
+  reportBatchEnd(run, keep, failure);
+}
+
+/**
+ * Say how a batch ended, and offer to finish it if it stopped early
+ */
+function reportBatchEnd(run, keep, failure) {
+  const total = run.records.length;
+  if (state.printRun === run && !isResumable(run)) state.printRun = null;
+  updateRunBar();
+  scheduleDraft();
+
+  if (run.done >= total) {
+    const message = `Printed ${labelCount(total)}!`;
+    showToast(message, 'success');
+    setStatus(message);
+    return;
+  }
+
+  const progress = `${run.done} of ${labelCount(total)}`;
+  setStatus(failure ? `Printing stopped: ${failure}` : `Printing cancelled after ${progress}`);
+
+  if (failure && keep && isResumable(run)) {
+    showResumeDialog({ failure });
+  } else if (failure) {
+    showToast(failure, 'error');
+  } else {
+    showToast(`Printing cancelled after ${progress}`, 'warning');
+  }
+}
+
+/**
+ * How to refer to a record in the run: its first field, if it has a value
+ */
+function runRecordName(record) {
+  return String(record?.[state.templateFields[0]] ?? '').trim();
+}
+
+/**
+ * Show or hide the bar offering to finish a stopped run
+ */
+function updateRunBar() {
+  if (!batchRunning && state.printRun) {
+    state.printRun = syncRun(state.printRun, state.templateData);
+  }
+  const run = state.printRun;
+  const show = !batchRunning && isResumable(run);
+  $('#run-bar').classList.toggle('hidden', !show);
+  if (!show) return;
+
+  const next = runRecordName(run.records[run.done]);
+  $('#run-bar-text').textContent =
+    `Print run stopped: ${run.done} of ${run.records.length} done.${next ? ` Next is ${next}.` : ''}`;
+}
+
+// What "Start over" in the resume dialog prints
+let startOverRecords = null;
+
+/**
+ * Offer to finish the stopped run
+ * @param {Object} options
+ * @param {string} [options.failure] - Why it stopped, if it was an error
+ * @param {Array} [options.startOver] - Records to print instead, if starting over
+ */
+function showResumeDialog({ failure = '', startOver = null } = {}) {
+  const run = state.printRun;
+  if (!isResumable(run)) return;
+
+  startOverRecords = startOver || run.records;
+  $('#resume-reason').textContent = failure ? `Printing stopped: ${failure}` : '';
+  $('#resume-reason').classList.toggle('hidden', !failure);
+  $('#resume-summary').textContent =
+    `${run.done} of ${labelCount(run.records.length)} ${run.done === 1 ? 'was' : 'were'} sent to the printer.`;
+  $('#resume-from').max = run.records.length;
+  $('#resume-from').value = run.done + 1;
+  $('#resume-total').textContent = `of ${run.records.length}`;
+  updateResumeDialog();
+  $('#resume-dialog').classList.remove('hidden');
+}
+
+function hideResumeDialog() {
+  $('#resume-dialog').classList.add('hidden');
+}
+
+/** The position typed in the resume dialog, counting from 0, or null */
+function resumePosition() {
+  const value = Number($('#resume-from').value);
+  const total = state.printRun?.records.length ?? 0;
+  return Number.isInteger(value) && value >= 1 && value <= total ? value - 1 : null;
+}
+
+/**
+ * Show what continuing from the chosen label would print
+ */
+function updateResumeDialog() {
+  const run = state.printRun;
+  const position = resumePosition();
+  const button = $('#resume-continue');
+  button.disabled = position === null;
+  if (position === null) {
+    $('#resume-name').textContent = '';
+    $('#resume-copies').classList.add('hidden');
+    button.textContent = 'Continue';
+    return;
+  }
+
+  $('#resume-name').textContent = runRecordName(run.records[position]);
+  button.textContent = `Print ${labelCount(run.records.length - position)}`;
+
+  const partCopies = position === run.done && run.copiesDone > 0;
+  $('#resume-copies').classList.toggle('hidden', !partCopies);
+  $('#resume-copies').textContent = `Copies of this label already printed: ${run.copiesDone}`;
+}
+
+/**
+ * Carry on from the label chosen in the dialog
+ */
+async function handleResumeRun() {
+  const run = state.printRun;
+  const position = resumePosition();
+  if (!run || position === null || batchRunning) return;
+  hideResumeDialog();
+  moveTo(run, position);
+  await runBatch(run);
+}
+
+/**
+ * Drop the stopped run and print from the first label again
+ */
+async function handleStartRunOver() {
+  hideResumeDialog();
+  if (startOverRecords) await runBatch(createRun(startOverRecords));
+}
+
+/**
+ * Forget the stopped run without printing the rest
+ */
+function handleDiscardRun() {
+  const run = state.printRun;
+  if (!run) return;
+  const left = labelCount(run.records.length - run.done);
+  if (!confirm(`Forget this print run? The remaining ${left} will not be printed.`)) return;
+  state.printRun = null;
+  updateRunBar();
+  scheduleDraft();
 }
 
 /**
@@ -3279,18 +3446,8 @@ async function handlePrintSinglePreview() {
     const substitutedElements = substituteFields(state.elements, record);
     const mergedElements = evaluateExpressions(substitutedElements);
 
-    // Render to raster (use raw format for rotated printers like D-series and P12)
     const deviceName = state.transport.getDeviceName?.() || '';
-    const printerWidth = getPrinterWidthBytes(deviceName, printerModel);
-    const printerAlignment = getPrinterAlignment(deviceName, printerModel);
-    // Force threshold mode for TSPL printers (shipping labels need crisp barcodes)
-    let ditherMode = getDitherMode(mergedElements);
-    if (ditherMode === 'auto' && isTSPLPrinter(deviceName, printerModel)) {
-      ditherMode = 'threshold';
-    }
-    const rasterData = isRotatedPrinter(deviceName, printerModel)
-      ? state.renderer.getRasterDataRaw(mergedElements, ditherMode)
-      : state.renderer.getRasterData(mergedElements, printerWidth, 203, ditherMode, printerAlignment);
+    const rasterData = rasterizeForPrinter(mergedElements);
 
     // Print, repeating for each requested copy
     for (let copy = 1; copy <= copies; copy++) {
@@ -6112,9 +6269,10 @@ async function handleConnect(event) {
   } catch (error) {
     logError(error, 'handleConnect');
     setStatus(error.message || 'Connection failed');
-    btn.textContent = originalText;
     updateConnectionStatus(false);
   } finally {
+    // The button is hidden while connected, and shown again if that ends
+    btn.textContent = originalText;
     btn.disabled = false;
   }
 }
@@ -6149,21 +6307,8 @@ async function handlePrint() {
     // Evaluate instant expressions (date/time, etc.)
     const elementsToRender = evaluateExpressions(elements);
 
-    // Render to raster (use raw format for rotated printers like D-series and P12)
     const deviceName = state.transport.getDeviceName?.() || '';
-    const printerWidth = getPrinterWidthBytes(deviceName, printerModel);
-    const printerDpi = getPrinterDpi(deviceName, printerModel);
-    const printerAlignment = getPrinterAlignment(deviceName, printerModel);
-    // Force threshold mode for TSPL printers (shipping labels need crisp barcodes)
-    // Auto-detection can incorrectly choose dithering due to anti-aliased edges
-    let ditherMode = getDitherMode(elementsToRender);
-    if (ditherMode === 'auto' && isTSPLPrinter(deviceName, printerModel)) {
-      ditherMode = 'threshold';
-      console.log('TSPL printer: forcing threshold mode for crisp barcodes');
-    }
-    const rasterData = isRotatedPrinter(deviceName, printerModel)
-      ? state.renderer.getRasterDataRaw(elementsToRender, ditherMode)
-      : state.renderer.getRasterData(elementsToRender, printerWidth, printerDpi, ditherMode, printerAlignment);
+    const rasterData = rasterizeForPrinter(elementsToRender);
 
     // Print multiple copies if requested
     for (let copy = 1; copy <= copies; copy++) {
@@ -6832,7 +6977,9 @@ function handleKeyDown(e) {
 
   // Escape to deselect or close modals
   if (e.key === 'Escape') {
-    if ($('#series-dialog').classList.contains('hidden') === false) {
+    if ($('#resume-dialog').classList.contains('hidden') === false) {
+      hideResumeDialog();
+    } else if ($('#series-dialog').classList.contains('hidden') === false) {
       hideSeriesDialog();
     } else if ($('#shortcuts-modal').classList.contains('hidden') === false) {
       hideShortcutsModal();
@@ -9028,6 +9175,17 @@ function init() {
     $('#progress-subtitle').textContent = 'Cancelling...';
   });
 
+  // Stopped print run
+  $('#run-bar-continue').addEventListener('click', () => showResumeDialog());
+  $('#run-bar-discard').addEventListener('click', handleDiscardRun);
+  $('#resume-from').addEventListener('input', updateResumeDialog);
+  $('#resume-continue').addEventListener('click', handleResumeRun);
+  $('#resume-start-over').addEventListener('click', handleStartRunOver);
+  $('#resume-close').addEventListener('click', hideResumeDialog);
+  $('#resume-dialog').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) hideResumeDialog();
+  });
+
   // Elements dropdown
   $('#elements-btn').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -9706,7 +9864,7 @@ function init() {
   // Only worth interrupting when autosave cannot do its job
   window.addEventListener('beforeunload', (e) => {
     flushDraft();
-    if (draftFailed && state.elements.length > 0) e.preventDefault();
+    if (batchRunning || (draftFailed && state.elements.length > 0)) e.preventDefault();
   });
 
   // Cleanup on page unload. Not beforeunload: the user can still choose to
