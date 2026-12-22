@@ -64,6 +64,8 @@ Add a custom format after a pipe - `[[date|MM/DD/YYYY]]`, `[[dt|DD.MM.YY hh:mm A
 
 **Print Preview** - Toggle dither preview to see exact thermal print output before printing.
 
+**Autosave** - The label you are working on is kept in your browser as you edit, images and serial-number data included, and is there again after a reload, a crash or a closed tab. Each tab keeps its own label. The status bar says *Autosaved*, or warns you if the browser will not allow it. **New** clears the label and keeps the paper size; **Save** is still how you keep a design under a name.
+
 **Export** - Save/load designs to browser storage, export/import as JSON, export to PDF or PNG.
 
 **Template Gallery** - Start from something rather than a blank label. Four built-in starters - asset tag, shipping label, cable label, storage jar - alongside thumbnails of everything you have saved, each rendered from the real design rather than a stock image. The asset tag and cable label ship with a `{{SN}}` field already in place, so they drop straight into the series generator.
@@ -74,7 +76,7 @@ Add a custom format after a pipe - `[[date|MM/DD/YYYY]]`, `[[dt|DD.MM.YY hh:mm A
 
 **Light & Dark Themes** - A token-based palette with a forge-orange accent, switchable from the header and remembered between visits. It follows your system preference on first load and is applied before first paint, so there is no flash of the wrong theme. Label previews stay paper-white in both themes, because a label is paper.
 
-**Colorways** - Five accent palettes - Ember (the forge-orange default), Ocean, Forest, Orchid and Graphite - chosen under **Colorway** in Print Settings. The choice applies the moment you pick it, is independent of light/dark (each colorway carries its own value for both), and is remembered between visits. Only the accent ramp moves; surfaces and text are untouched, so contrast is unaffected, and printed labels never are.
+**Colorways** - Ember (the forge-orange default), Ocean, Forest, Orchid and Graphite. Pick one from the swatches in the header, or under **Colorway** in Print Settings on smaller screens. It colours the whole window around the panels as well as the accents, applies at once, is independent of light/dark (each colorway carries its own values for both), and is remembered between visits. The panels themselves stay neutral, and printed labels are never affected.
 
 **Mobile** - Touch UI with pinch-to-zoom, two-finger pan, and slide-up property panels. Designing, templates, the series generator and printing all work; grouping and the align tools are desktop-only.
 
@@ -176,6 +178,7 @@ labelforge/
 │       ├── elements.js    # Element management
 │       ├── handles.js     # Selection handles
 │       ├── storage.js     # localStorage persistence
+│       ├── draft.js       # Autosaved label, kept in IndexedDB
 │       ├── templates.js   # Fields, CSV, expressions, series generation
 │       ├── units.js       # Millimetre/inch conversion and formatting
 │       ├── ble.js         # Web Bluetooth transport
@@ -245,12 +248,13 @@ LabelForge keeps the original's printer support and design tools, and adds produ
 - **Millimetres or inches** - inch presets for common US stock, display-only, so switching units never resizes a design
 - **Align & distribute** - edge alignment and even spacing by visual bounding box, so rotated elements line up by what you see
 - **Grid, snapping & rulers** - optional grid, snap-while-dragging, and rulers ticked in your chosen unit
+- **Autosave** - the label on screen survives a reload or a crash, separately in each tab
 - **Template gallery** - four built-in starters plus live thumbnails of your saved designs, each rendered from the real design
-- **Light & dark themes, and five colorways** - applied before first paint, remembered between visits, with label previews staying paper-white because a label is paper
+- **Light & dark themes, and five colorways that colour the whole window** - applied before first paint, remembered between visits, with label previews staying paper-white because a label is paper
 - **Rebuilt toolbar and empty state** - labelled clusters instead of one flat row of eighteen buttons, and a blank label that offers a starting point
 - **CSV export and per-label copies** added to the existing template and batch printing
 - **Honest mobile scope** - the original claimed complete parity; grouping and align are desktop-only and now say so
-- **Tests grown from 6 spec files to 17**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
+- **Tests grown from 6 spec files to 21**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
 - **An actual licence** - MIT, plus a NOTICE recording what this derives from
 
 ## Acknowledgements

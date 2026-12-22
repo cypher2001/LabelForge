@@ -29,6 +29,14 @@ The interface has three main areas:
 
 ![Interface overview](screenshots/01-getting-started/02-interface-overview.png)
 
+The coloured dots at the top change the colour of the window. On smaller screens, use **Colorway** in Print Settings instead.
+
+### Your Work Is Kept
+
+The label you are working on is saved in your browser as you edit, and comes back after a reload or a crash. The status bar at the bottom says **Autosaved** once it is stored.
+
+Click **New** to clear the label and start again on the same paper size. Click **Save** to keep a design under a name, so you can load it again later.
+
 ### Connecting a Printer
 
 1. Click **Connect** in the top toolbar

@@ -4,9 +4,10 @@
  * v116
  */
 
-import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=118';
+import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=119';
 import { STARTERS, getStarter } from './starters.js?v=1';
 import { BLETransport } from './ble.js?v=105';
+import { saveDraft, loadDraft } from './draft.js?v=1';
 import { USBTransport } from './usb.js?v=102';
 import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=132';
 import {
@@ -1449,6 +1450,168 @@ function render() {
   state.renderer.renderAll(elementsToRender, state.selectedIds, state.alignmentGuides);
   updateEmptyState();
   drawRulers();
+  scheduleDraft();
+}
+
+// =============================================================================
+// AUTOSAVE - keep the label on screen across reloads and crashes
+// =============================================================================
+
+const DRAFT_DELAY_MS = 400;
+
+// Nothing is written until the previous draft has been read back: the first
+// render of a blank label would otherwise overwrite the one being restored
+let draftReady = false;
+let draftTimer = null;
+let draftFailed = false;
+let lastDraftJson = null;
+
+/**
+ * Collect the current label as a design, the shape every save uses
+ * @returns {Object}
+ */
+function buildDesignData() {
+  const designData = {
+    elements: state.elements,
+    labelSize: state.labelSize,
+  };
+
+  // Include template data if present
+  if (state.templateFields.length > 0) {
+    designData.isTemplate = true;
+    designData.templateFields = state.templateFields;
+  }
+  if (state.templateData.length > 0) {
+    designData.templateData = state.templateData;
+  }
+
+  // Include multi-label config if enabled
+  if (state.multiLabel.enabled) {
+    designData.multiLabel = { ...state.multiLabel };
+  }
+
+  return designData;
+}
+
+/**
+ * Everything needed to put this label back exactly as it is
+ * @returns {string|null}
+ */
+function serializeDraft() {
+  return safeJsonStringify({
+    ...buildDesignData(),
+    name: state.currentDesignName,
+    selectedRecords: state.selectedRecords,
+    seriesSource: state.seriesSource,
+  });
+}
+
+/**
+ * Autosave shortly after the last change
+ *
+ * Called from render(), which every edit already goes through, rather than
+ * from each of the several dozen places that change the label.
+ */
+function scheduleDraft() {
+  if (!draftReady) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(flushDraft, DRAFT_DELAY_MS);
+}
+
+/**
+ * Write the draft now, if anything changed since the last write
+ */
+async function flushDraft() {
+  if (!draftReady) return;
+  clearTimeout(draftTimer);
+
+  const json = serializeDraft();
+  if (!json || json === lastDraftJson) return;
+  lastDraftJson = json;
+
+  try {
+    await saveDraft(json, state.elements.length > 0);
+    draftFailed = false;
+  } catch (error) {
+    logError(error, 'saveDraft', ErrorLevel.WARNING);
+    draftFailed = true;
+    // Retry on the next change, unless a newer write is already under way
+    if (lastDraftJson === json) lastDraftJson = null;
+  }
+  updateDraftStatus();
+}
+
+/**
+ * Say in the status bar whether the label would survive a reload
+ */
+function updateDraftStatus() {
+  const status = $('#draft-status');
+  if (!status) return;
+  status.classList.remove('hidden');
+  status.textContent = draftFailed ? 'Not autosaved' : 'Autosaved';
+  status.title = draftFailed
+    ? 'This browser is not letting LabelForge keep a draft. Save or export before closing.'
+    : 'Kept in this browser, so a reload brings it back. Use Save to keep it under a name.';
+}
+
+/**
+ * Bring back the label from the last visit, then start autosaving
+ */
+async function restoreDraft() {
+  try {
+    const json = await loadDraft();
+    const draft = safeJsonParse(json, null);
+    const usable = Array.isArray(draft?.elements) && draft.labelSize?.width > 0 && draft.labelSize?.height > 0;
+
+    // Anything added while the draft was loading is newer than the draft
+    const untouched = state.elements.length === 0;
+    if (usable && untouched) {
+      applyDesign(draft, draft.name || null);
+      if (Array.isArray(draft.selectedRecords)) {
+        state.selectedRecords = draft.selectedRecords.filter(i => i < state.templateData.length);
+      }
+      state.seriesSource = draft.seriesSource || null;
+      zoomToFitIfNeeded();
+      render();
+      if (draft.elements.length > 0) {
+        updateDraftStatus();
+        setStatus('Picked up where you left off');
+      }
+    }
+    // What is on screen now needs no saving until it changes
+    if (untouched) lastDraftJson = serializeDraft();
+  } catch (error) {
+    logError(error, 'restoreDraft', ErrorLevel.WARNING);
+  }
+
+  draftReady = true;
+  scheduleDraft();
+}
+
+/**
+ * Clear the label and start again on the same paper
+ */
+function newLabel() {
+  const hasContent = state.elements.length > 0 || state.templateData.length > 0;
+  if (hasContent && !confirm('Start a new label? Anything you have not saved will be cleared.')) {
+    return;
+  }
+
+  if (state.elements.length > 0) saveHistory();
+  state.elements = [];
+  state.selectedIds = [];
+  state.templateData = [];
+  state.selectedRecords = [];
+  state.seriesSource = null;
+  state.currentDesignName = null;
+
+  state.renderer.clearCache();
+  detectTemplateFields();
+  updateToolbarState();
+  updatePropertiesPanel();
+  updateMobileLabelName();
+  render();
+  setStatus('New label');
 }
 
 /**
@@ -1683,6 +1846,7 @@ function addTemplateRecord(record = null) {
 function updateTemplateRecord(index, field, value) {
   if (index >= 0 && index < state.templateData.length) {
     state.templateData[index][field] = value;
+    scheduleDraft();
   }
 }
 
@@ -1744,6 +1908,7 @@ function deselectAllRecords() {
  * Update the template data table in the dialog
  */
 function updateTemplateDataTable() {
+  scheduleDraft();
   const tableBody = $('#template-data-body');
   const emptyState = $('#template-data-empty');
   const tableHeader = $('#template-data-header');
@@ -1961,6 +2126,7 @@ function applyTheme(theme) {
 
   const toggle = $('#theme-toggle');
   if (toggle) toggle.title = dark ? 'Switch to light' : 'Switch to dark';
+  syncColorwayControls();
 
   // The canvas paints its own background, so it has to be told
   state.renderer?.clearCache();
@@ -1969,9 +2135,10 @@ function applyTheme(theme) {
 
 const COLORWAY_STORAGE_KEY = 'phomymo_colorway';
 
-// A colorway repaints the accent ramp only; surfaces and text are untouched,
-// so the choice cannot affect readability. 'ember' is the built-in default
-// and carries no attribute - its values are the ones on :root.
+// A colorway repaints the accent ramp and the window around the panels. The
+// panels themselves stay neutral, so the choice cannot affect readability.
+// 'ember' is the built-in default and carries no attribute - its values are
+// the ones on :root.
 const DEFAULT_COLORWAY = 'ember';
 const COLORWAYS = [DEFAULT_COLORWAY, 'ocean', 'forest', 'orchid', 'graphite'];
 
@@ -1982,6 +2149,24 @@ const COLORWAYS = [DEFAULT_COLORWAY, 'ocean', 'forest', 'orchid', 'graphite'];
 function getColorway() {
   const way = document.documentElement.getAttribute('data-colorway');
   return COLORWAYS.includes(way) ? way : DEFAULT_COLORWAY;
+}
+
+/**
+ * Show the current colorway in the header swatches, Print Settings and,
+ * on a phone, the browser's own address bar
+ */
+function syncColorwayControls() {
+  const way = getColorway();
+
+  const select = $('#colorway-select');
+  if (select) select.value = way;
+
+  $$('#colorway-swatches [data-way]').forEach(swatch => {
+    swatch.setAttribute('aria-pressed', String(swatch.dataset.way === way));
+  });
+
+  const shell = getComputedStyle(document.documentElement).getPropertyValue('--lf-shell-a').trim();
+  if (shell) $('meta[name="theme-color"]')?.setAttribute('content', shell);
 }
 
 /**
@@ -1998,8 +2183,7 @@ function applyColorway(colorway) {
   }
   safeStorageSet(COLORWAY_STORAGE_KEY, way);
 
-  const select = $('#colorway-select');
-  if (select) select.value = way;
+  syncColorwayControls();
 
   // Selection handles and the grid are painted with literal colours rather
   // than tokens, but the canvas still caches, so clear it to be safe
@@ -6067,26 +6251,7 @@ function handleSave() {
   const name = nameValidation.sanitized;
 
   try {
-    const designData = {
-      elements: state.elements,
-      labelSize: state.labelSize,
-    };
-
-    // Include template data if present
-    if (state.templateFields.length > 0) {
-      designData.isTemplate = true;
-      designData.templateFields = state.templateFields;
-    }
-    if (state.templateData.length > 0) {
-      designData.templateData = state.templateData;
-    }
-
-    // Include multi-label config if enabled
-    if (state.multiLabel.enabled) {
-      designData.multiLabel = { ...state.multiLabel };
-    }
-
-    saveDesign(name, designData);
+    saveDesign(name, buildDesignData());
     hideSaveDialog();
 
     // Update current design name and mobile display
@@ -6485,15 +6650,36 @@ function getElementLabel(el) {
 }
 
 /**
- * Load a design
+ * Show the current label size in the size controls, as a preset if one matches
  */
-function handleLoad(name) {
-  const design = loadDesign(name);
-  if (!design) {
-    setStatus('Design not found');
-    return;
-  }
+function syncLabelSizeControls() {
+  const { width, height, round, continuous } = state.labelSize;
+  const key = Object.keys(LABEL_SIZES).find(k => {
+    const size = LABEL_SIZES[k];
+    return size.width === width && size.height === height &&
+      !!size.round === !!round && !!size.continuous === !!continuous;
+  });
 
+  $('#custom-size').classList.toggle('hidden', !!key);
+  $('#label-size').value = key || 'custom';
+  if (key) return;
+
+  writeDimension('#custom-width', width);
+  writeDimension('#custom-height', height);
+  $('#custom-round').checked = !!round;
+  if ($('#custom-continuous')) $('#custom-continuous').checked = !!continuous;
+  // A round label has one dimension, so its height field is not shown
+  $('#custom-height').disabled = !!round;
+  $('#custom-height').classList.toggle('hidden', !!round);
+  $('#custom-size-x').classList.toggle('hidden', !!round);
+}
+
+/**
+ * Replace the current label with a design
+ * @param {Object} design - As produced by buildDesignData
+ * @param {string|null} name - The name it was saved under, if it was
+ */
+function applyDesign(design, name) {
   state.elements = design.elements || [];
   state.labelSize = design.labelSize || { width: 40, height: 30 };
   state.selectedIds = [];
@@ -6521,6 +6707,7 @@ function handleLoad(name) {
     );
     state.renderer.setActiveZone(state.activeZone);
     updateZoneToolbar();
+    $('#zone-toolbar').classList.remove('hidden');
   } else {
     // Reset multi-label state
     state.multiLabel = {
@@ -6535,21 +6722,7 @@ function handleLoad(name) {
     state.renderer.disableMultiLabel();
     $('#zone-toolbar').classList.add('hidden');
 
-    // Update label size dropdown
-    const sizeKey = state.labelSize.round
-      ? `${state.labelSize.width}mm Round`
-      : `${state.labelSize.width}x${state.labelSize.height}`;
-    const select = $('#label-size');
-    if (LABEL_SIZES[sizeKey]) {
-      select.value = sizeKey;
-      $('#custom-size').classList.add('hidden');
-    } else {
-      select.value = 'custom';
-      $('#custom-size').classList.remove('hidden');
-      $('#custom-width').value = state.labelSize.width;
-      $('#custom-height').value = state.labelSize.height;
-    }
-
+    syncLabelSizeControls();
     state.renderer.setDimensions(state.labelSize.width, state.labelSize.height, state.zoom, state.labelSize.round || false);
   }
 
@@ -6567,7 +6740,19 @@ function handleLoad(name) {
   updateMobileLabelName();
 
   render();
+}
 
+/**
+ * Load a saved design
+ */
+function handleLoad(name) {
+  const design = loadDesign(name);
+  if (!design) {
+    setStatus('Design not found');
+    return;
+  }
+
+  applyDesign(design, name);
   hideLoadDialog();
 
   // Show status with template info
@@ -6998,6 +7183,10 @@ function initMobileUI() {
   $('#mobile-menu-backdrop')?.addEventListener('click', closeMobileMenu);
 
   // Mobile menu actions
+  $('#mobile-new-btn')?.addEventListener('click', () => {
+    closeMobileMenu();
+    newLabel();
+  });
   $('#mobile-save-btn')?.addEventListener('click', () => {
     closeMobileMenu();
     showSaveDialog();
@@ -8299,7 +8488,9 @@ function init() {
         $('#printer-model').value = settings.printerModel;
       }
     }
-  });
+  }).catch(error => logError(error, 'loadPrinterDefinitions'))
+    // After the size dropdown is built, which would otherwise reset the size
+    .then(restoreDraft);
 
   // Create canvas renderer
   const canvas = $('#preview-canvas');
@@ -8539,9 +8730,12 @@ function init() {
   // preference, and seeing it is the whole point of choosing it.
   const colorwaySelect = $('#colorway-select');
   if (colorwaySelect) {
-    colorwaySelect.value = getColorway();
     colorwaySelect.addEventListener('change', (e) => applyColorway(e.target.value));
   }
+  $$('#colorway-swatches [data-way]').forEach(swatch => {
+    swatch.addEventListener('click', () => applyColorway(swatch.dataset.way));
+  });
+  syncColorwayControls();
 
   // Empty-state shortcuts mirror the toolbar rather than duplicating its logic
   $('#empty-add-text')?.addEventListener('click', () => $('#add-text').click());
@@ -8785,6 +8979,7 @@ function init() {
   $('#ungroup-btn').addEventListener('click', handleUngroup);
 
   // Save/Load
+  $('#new-btn').addEventListener('click', newLabel);
   $('#save-btn').addEventListener('click', showSaveDialog);
   $('#save-cancel').addEventListener('click', hideSaveDialog);
   $('#save-confirm').addEventListener('click', handleSave);
@@ -9502,8 +9697,22 @@ function init() {
   // Initialize printer model prompt listeners
   initPrinterModelPrompt();
 
-  // Cleanup on page unload
-  window.addEventListener('beforeunload', () => {
+  // Hidden is the last state a phone reliably reports before killing a tab,
+  // and it also covers data edits, which do not repaint the label
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushDraft();
+  });
+
+  // Only worth interrupting when autosave cannot do its job
+  window.addEventListener('beforeunload', (e) => {
+    flushDraft();
+    if (draftFailed && state.elements.length > 0) e.preventDefault();
+  });
+
+  // Cleanup on page unload. Not beforeunload: the user can still choose to
+  // stay after that one, and would be left with a dead canvas and no printer
+  window.addEventListener('pagehide', (e) => {
+    if (e.persisted) return;
     // Destroy renderer to clean up caches
     if (state.renderer) {
       state.renderer.destroy();

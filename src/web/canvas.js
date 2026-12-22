@@ -468,14 +468,14 @@ export class CanvasRenderer {
   }
 
   /**
-   * Clear canvas - checkerboard overflow area with white label(s)
+   * Clear canvas - white label(s) on a transparent surround, which lets the
+   * work area behind the canvas show through
    */
   clear() {
     const ctx = this.ctx;
     const zoom = this.zoom;
 
-    // Draw checkerboard pattern for entire canvas (overflow area)
-    this.drawCheckerboard(ctx, 0, 0, this.canvas.width, this.canvas.height);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     if (this.multiLabel.enabled) {
       // Draw each label zone as a white area
@@ -493,7 +493,7 @@ export class CanvasRenderer {
           zone.height * zoom,
           4 * zoom
         );
-        ctx.fill();
+        this.fillPaper();
 
         // Draw zone border (highlight active zone)
         ctx.strokeStyle = isActive ? '#3b82f6' : '#d1d5db';
@@ -530,7 +530,7 @@ export class CanvasRenderer {
           8 * zoom
         );
       }
-      ctx.fill();
+      this.fillPaper();
 
       // Draw border for round labels to make the boundary visible
       if (this.isRound) {
@@ -539,6 +539,22 @@ export class CanvasRenderer {
         ctx.stroke();
       }
     }
+  }
+
+  /**
+   * Fill the current path as paper lying on the work area
+   *
+   * White on a pale surface has no edge of its own; the shadow supplies one.
+   */
+  fillPaper() {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = 'white';
+    ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
+    ctx.shadowBlur = 14 * this.zoom;
+    ctx.shadowOffsetY = 3 * this.zoom;
+    ctx.fill();
+    ctx.restore();
   }
 
   /**
@@ -597,39 +613,6 @@ export class CanvasRenderer {
     }
 
     ctx.restore();
-  }
-
-  /**
-   * Draw a checkerboard pattern
-   */
-  drawCheckerboard(ctx, x, y, width, height) {
-    // Scale square size by zoom for consistent visual appearance
-    const squareSize = 10 * this.zoom;
-
-    // The checkerboard is painted into the canvas rather than styled, so it
-    // has to follow the theme itself or it stays a bright slab in dark mode
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const lightColor = dark ? '#232a35' : '#f0f0f0';
-    const darkColor = dark ? '#1a2029' : '#d0d0d0';
-
-    // Fill with light color first
-    ctx.fillStyle = lightColor;
-    ctx.fillRect(x, y, width, height);
-
-    // Draw dark squares
-    ctx.fillStyle = darkColor;
-    for (let row = 0; row < Math.ceil(height / squareSize); row++) {
-      for (let col = 0; col < Math.ceil(width / squareSize); col++) {
-        if ((row + col) % 2 === 1) {
-          ctx.fillRect(
-            x + col * squareSize,
-            y + row * squareSize,
-            squareSize,
-            squareSize
-          );
-        }
-      }
-    }
   }
 
   /**
@@ -745,7 +728,7 @@ export class CanvasRenderer {
 
   /**
    * Dim content that extends outside the label area
-   * Uses semi-transparent overlay with rounded label cutout
+   * Fades whatever is there towards the work area, with a label cutout
    */
   dimOverflowContent() {
     const ctx = this.ctx;
@@ -780,7 +763,10 @@ export class CanvasRenderer {
     }
 
     // Fill using evenodd rule (fills area between outer and inner paths)
-    ctx.fillStyle = 'rgba(100, 100, 100, 0.5)';
+    // Erasing half the ink rather than painting grey over it: the surround is
+    // transparent, so an overlay would show up as a slab around the label
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     ctx.fill('evenodd');
 
     ctx.restore();

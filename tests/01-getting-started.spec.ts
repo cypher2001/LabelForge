@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { waitForAppReady, dismissInfoDialog, screenshot } from './helpers/app';
+import { waitForAppReady, dismissInfoDialog, dismissCompatibilityWarning, screenshot } from './helpers/app';
 
 const CH = '01-getting-started';
 
@@ -7,6 +7,7 @@ test.describe.serial('Getting Started', () => {
   test('app loads successfully', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await waitForAppReady(page);
+    await dismissCompatibilityWarning(page);
     await dismissInfoDialog(page);
 
     await expect(page.locator('#preview-canvas')).toBeVisible();
@@ -21,6 +22,7 @@ test.describe.serial('Getting Started', () => {
   test('interface overview', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     await waitForAppReady(page);
+    await dismissCompatibilityWarning(page);
     await dismissInfoDialog(page);
 
     await expect(page.locator('#props-panel')).toBeVisible();

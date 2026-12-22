@@ -26,7 +26,7 @@
 
   <!-- Additional SEO -->
   <meta name="application-name" content="LabelForge Label Designer">
-  <meta name="theme-color" content="#3b82f6">
+  <meta name="theme-color" content="#ea580c">
 
   <!-- Structured Data for Rich Snippets -->
   <script type="application/ld+json">
@@ -100,7 +100,6 @@
       --lf-text-2:         #374151;
       --lf-text-3:         #6b7280;
       --lf-text-4:         #9ca3af;
-      --lf-canvas-check:   #e5e7eb;
 
       /* Forge: heat on metal. The brand accent and primary actions. */
       --lf-accent:         #ea580c;
@@ -109,6 +108,20 @@
       --lf-accent-text:    #9a3412;
       --lf-accent-fg:      #ffffff;
       --lf-glow:           rgba(234, 88, 12, 0.28);
+
+      /* The window around the panels, top to bottom. White text sits on it:
+         the wordmark (large) on a, the status bar (small) on b, so b has to
+         stay the darker of the two. */
+      --lf-shell-a:        #ea580c;
+      --lf-shell-b:        #b93a0a;
+
+      /* Print sits on the shell, where the accent would disappear */
+      --lf-cta:            #7c2d12;
+      --lf-cta-fg:         #ffffff;
+
+      /* The work area the label lies on */
+      --lf-stage:          #eef2f6;
+      --lf-stage-dot:      #c5d0db;
     }
 
     [data-theme="dark"] {
@@ -122,7 +135,6 @@
       --lf-text-2:         #d3dae3;
       --lf-text-3:         #98a3b3;
       --lf-text-4:         #6f7b8c;
-      --lf-canvas-check:   #262d38;
 
       --lf-accent:         #fb923c;
       --lf-accent-hover:   #fdba74;
@@ -130,13 +142,21 @@
       --lf-accent-text:    #fdba74;
       --lf-accent-fg:      #1a1206;
       --lf-glow:           rgba(251, 146, 60, 0.35);
+
+      --lf-shell-a:        #8a3412;
+      --lf-shell-b:        #431407;
+      --lf-cta:            #fb923c;
+      --lf-cta-fg:         #1a1206;
+      --lf-stage:          #1a1f27;
+      --lf-stage-dot:      #353e4b;
     }
 
     /* ---------------------------------------------------------------
        Colorways
 
-       A colorway repaints only the accent ramp - surfaces and text are
-       left alone, so contrast is unaffected by the choice. "ember" is
+       A colorway repaints the accent ramp and the shell, the window around
+       the panels. The panels and their text are left alone, so contrast in
+       them is unaffected by the choice. "ember" is
        the default and lives in the blocks above, which is why it has no
        block of its own.
 
@@ -154,6 +174,10 @@
       --lf-accent-text:  #075985;
       --lf-accent-fg:    #ffffff;
       --lf-glow:         rgba(2, 132, 199, 0.28);
+      --lf-shell-a:      #0284c7;
+      --lf-shell-b:      #04619a;
+      --lf-cta:          #0c4a6e;
+      --lf-cta-fg:       #ffffff;
     }
     :root[data-theme="dark"][data-colorway="ocean"] {
       --lf-accent:       #38bdf8;
@@ -162,6 +186,10 @@
       --lf-accent-text:  #7dd3fc;
       --lf-accent-fg:    #071722;
       --lf-glow:         rgba(56, 189, 248, 0.35);
+      --lf-shell-a:      #0b5279;
+      --lf-shell-b:      #082f49;
+      --lf-cta:          #38bdf8;
+      --lf-cta-fg:       #071722;
     }
 
     /* Forest */
@@ -172,6 +200,10 @@
       --lf-accent-text:  #065f46;
       --lf-accent-fg:    #ffffff;
       --lf-glow:         rgba(5, 150, 105, 0.28);
+      --lf-shell-a:      #059669;
+      --lf-shell-b:      #04684b;
+      --lf-cta:          #064e3b;
+      --lf-cta-fg:       #ffffff;
     }
     :root[data-theme="dark"][data-colorway="forest"] {
       --lf-accent:       #34d399;
@@ -180,6 +212,10 @@
       --lf-accent-text:  #6ee7b7;
       --lf-accent-fg:    #04140f;
       --lf-glow:         rgba(52, 211, 153, 0.35);
+      --lf-shell-a:      #075e45;
+      --lf-shell-b:      #022c22;
+      --lf-cta:          #34d399;
+      --lf-cta-fg:       #04140f;
     }
 
     /* Orchid */
@@ -190,6 +226,10 @@
       --lf-accent-text:  #5b21b6;
       --lf-accent-fg:    #ffffff;
       --lf-glow:         rgba(124, 58, 237, 0.28);
+      --lf-shell-a:      #8b5cf6;
+      --lf-shell-b:      #6d28d9;
+      --lf-cta:          #4c1d95;
+      --lf-cta-fg:       #ffffff;
     }
     :root[data-theme="dark"][data-colorway="orchid"] {
       --lf-accent:       #a78bfa;
@@ -198,6 +238,10 @@
       --lf-accent-text:  #c4b5fd;
       --lf-accent-fg:    #120c22;
       --lf-glow:         rgba(167, 139, 250, 0.35);
+      --lf-shell-a:      #5b21b6;
+      --lf-shell-b:      #2e1065;
+      --lf-cta:          #a78bfa;
+      --lf-cta-fg:       #120c22;
     }
 
     /* Graphite - for anyone who wants the chrome to stay out of the way */
@@ -208,6 +252,10 @@
       --lf-accent-text:  #1e293b;
       --lf-accent-fg:    #ffffff;
       --lf-glow:         rgba(71, 85, 105, 0.28);
+      --lf-shell-a:      #64748b;
+      --lf-shell-b:      #475569;
+      --lf-cta:          #1e293b;
+      --lf-cta-fg:       #ffffff;
     }
     :root[data-theme="dark"][data-colorway="graphite"] {
       --lf-accent:       #94a3b8;
@@ -216,14 +264,92 @@
       --lf-accent-text:  #cbd5e1;
       --lf-accent-fg:    #0b1016;
       --lf-glow:         rgba(148, 163, 184, 0.35);
+      --lf-shell-a:      #3b495c;
+      --lf-shell-b:      #141c28;
+      --lf-cta:          #94a3b8;
+      --lf-cta-fg:       #0b1016;
     }
 
     html, body {
-      background-color: var(--lf-surface-sunken);
+      background-color: var(--lf-shell-b);
       /* Base text colour. Without this, any element that does not carry an
          explicit text-* class inherits the browser default black, which is
          invisible on a dark surface - the toolbar labels did exactly that */
       color: var(--lf-text);
+    }
+
+    /* ---------------------------------------------------------------
+       The shell: a coloured window with the panels lying on it
+       --------------------------------------------------------------- */
+    .lf-shell {
+      background-image:
+        radial-gradient(60% 45% at 62% 0%, rgba(255, 255, 255, 0.22), transparent),
+        linear-gradient(170deg, var(--lf-shell-a), var(--lf-shell-b));
+    }
+    [data-theme="dark"] .lf-shell {
+      background-image: linear-gradient(170deg, var(--lf-shell-a), var(--lf-shell-b));
+    }
+    .lf-panel {
+      background-color: var(--lf-surface);
+      border: 1px solid transparent;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+    }
+    [data-theme="dark"] .lf-panel { border-color: var(--lf-border); }
+
+    .lf-topbar { padding: 10px 16px; }
+    .lf-toolbar { padding: 6px 10px; }
+    .lf-main { min-height: 0; }
+    .lf-stage {
+      background-color: var(--lf-stage);
+      background-image: radial-gradient(var(--lf-stage-dot) 1px, transparent 1.3px);
+      background-size: 16px 16px;
+    }
+    @media (min-width: 768px) {
+      .lf-toolbar, #zone-toolbar { margin: 0 16px; border-radius: 14px; }
+      #zone-toolbar { margin-top: 10px; }
+      .lf-main { gap: 12px; padding: 12px 16px 6px; }
+      .lf-main > .lf-panel { border-radius: 14px; }
+    }
+
+    /* Anything written straight onto the shell */
+    .lf-on-shell { color: #ffffff; }
+    .lf-on-shell-link { color: #ffffff; transition: opacity 0.15s ease; }
+    .lf-on-shell-link:hover { opacity: 0.8; }
+    .lf-topbar #custom-size span,
+    .lf-topbar #tape-width-selector > span { color: #ffffff; }
+    /* Grey, amber and green dots all need an edge to be seen against colour */
+    #status-dot-standalone, #mobile-status-dot { box-shadow: 0 0 0 2px #ffffff; }
+
+    .lf-topbar #print-btn {
+      background-color: var(--lf-cta);
+      border-color: var(--lf-cta);
+      color: var(--lf-cta-fg);
+    }
+    .lf-topbar #print-btn:hover:not(:disabled) {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
+    }
+
+    /* Colorway swatches. Print Settings has the same choice, so on a header
+       too narrow for these nothing is lost by dropping them */
+    #colorway-swatches { display: none; align-items: center; gap: 9px; }
+    @media (min-width: 1100px) { #colorway-swatches { display: flex; } }
+    #colorway-swatches button {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background-color: var(--swatch);
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease;
+    }
+    #colorway-swatches button:hover { transform: scale(1.12); }
+    #colorway-swatches button[aria-pressed="true"] {
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+    #colorway-swatches button:focus-visible {
+      outline: 3px solid #111827;
+      outline-offset: 2px;
     }
 
     /* Dark theme: remap the gray scale the chrome is built from */
@@ -296,10 +422,8 @@
     .lf-group {
       display: flex;
       align-items: center;
-      /* Buttons inside a group have no border of their own, so the gap is
-         the only thing keeping adjacent labels from running together */
-      gap: 6px;
-      padding: 3px 5px;
+      gap: 1px;
+      padding: 3px;
       background-color: var(--lf-surface-2);
       border: 1px solid var(--lf-border);
       border-radius: 10px;
@@ -347,13 +471,13 @@
     }
     #canvas-empty > div { pointer-events: auto; }
 
-    /* Brand wordmark: forge heat */
+    /* Brand wordmark */
     .lf-wordmark {
-      background: linear-gradient(95deg, var(--lf-accent) 0%, #f59e0b 55%, var(--lf-accent-hover) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      letter-spacing: -0.015em;
+      color: #ffffff;
+      font-size: 24px;
+      line-height: 30px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
     }
 
     /* Primary action carries the accent in both themes */
@@ -373,23 +497,26 @@
     /* Hide body until styles are ready to prevent FOUC */
     body { opacity: 0; font-family: 'Inter', system-ui, sans-serif; }
     body.ready { opacity: 1; transition: opacity 0.1s ease-in; }
-    .canvas-bg {
-      background-image: linear-gradient(45deg, var(--lf-canvas-check) 25%, transparent 25%),
-                        linear-gradient(-45deg, var(--lf-canvas-check) 25%, transparent 25%),
-                        linear-gradient(45deg, transparent 75%, var(--lf-canvas-check) 75%),
-                        linear-gradient(-45deg, transparent 75%, var(--lf-canvas-check) 75%);
-      background-size: 12px 12px;
-      background-position: 0 0, 0 6px, 6px -6px, -6px 0px;
-    }
     .toolbar-btn {
-      @apply px-2 sm:px-3 py-1 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg border flex items-center gap-1 sm:gap-1.5 whitespace-nowrap;
-      /* Tokens rather than @apply's bg-white/border-gray-200: those bake in
-         literal values that the theme remap cannot reach */
+      /* Plain CSS, not @apply: Tailwind only processes @apply inside a
+         text/tailwindcss block, so here it is silently ignored */
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 4px 7px;
+      font-size: 12px;
+      line-height: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      border-width: 1px;
+      border-style: solid;
+      border-radius: 8px;
       background-color: var(--lf-surface);
       border-color: var(--lf-border);
       color: var(--lf-text-2);
       transition: all 0.15s ease;
     }
+    .toolbar-btn:not(.hidden) { display: flex; }
     .toolbar-btn:hover {
       background-color: var(--lf-surface-3);
       border-color: var(--lf-border-strong);
@@ -399,7 +526,8 @@
       transform: scale(0.96);
     }
     .toolbar-btn:disabled {
-      @apply opacity-50 cursor-not-allowed;
+      opacity: 0.4;
+      cursor: not-allowed;
     }
     .toolbar-btn:disabled:hover {
       background-color: var(--lf-surface);
@@ -408,9 +536,6 @@
     button.toolbar-btn.toolbar-btn-menu {
       border-style: dashed;
       border-width: 1px;
-    }
-    .toolbar-divider {
-      @apply w-px h-5 sm:h-6 bg-gray-200 mx-1 sm:mx-2 flex-shrink-0;
     }
     /* Hide toolbar button text on small screens */
     @media (max-width: 640px) {
@@ -421,12 +546,10 @@
       transform: translateX(0);
     }
     /* Mobile backdrop for properties panel */
-    #props-backdrop {
-      @apply fixed inset-0 bg-black/50 z-40 hidden;
-    }
-    #props-backdrop.backdrop-visible {
-      @apply block md:hidden;
-    }
+    /* No divider in the status bar until there is something before it */
+    #draft-status.hidden + span { display: none; }
+    /* Out of the flex row: in it, an empty item still claims a gap */
+    #props-backdrop { position: absolute; }
     .prop-label {
       font-size: 0.75rem;
       line-height: 1rem;
@@ -513,6 +636,16 @@
     }
     @media (min-width: 768px) {
       .mobile-only { display: none !important; }
+    }
+    /* Both bars float over the page on a phone, so they carry the shell colour
+       themselves instead of letting the body show through */
+    #mobile-header { background-color: var(--lf-shell-a); }
+    #mobile-header #mobile-label-name,
+    #mobile-header #mobile-menu-btn svg { color: #ffffff; }
+    #mobile-header #mobile-menu-btn:hover,
+    #mobile-header #mobile-menu-btn:active { background-color: rgba(255, 255, 255, 0.18); }
+    @media (max-width: 767px) {
+      footer { background-color: var(--lf-shell-b); }
     }
 
     /* Mobile fixed bottom toolbar */
@@ -616,10 +749,10 @@
     }
   </style>
 </head>
-<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+<body class="lf-shell h-screen flex flex-col overflow-hidden">
 
   <!-- Mobile Top Bar -->
-  <header id="mobile-header" class="mobile-only fixed top-0 left-0 right-0 bg-white border-b border-gray-200 px-3 py-2 z-40">
+  <header id="mobile-header" class="mobile-only fixed top-0 left-0 right-0 px-3 py-2 z-40">
     <div class="flex items-center w-full">
       <!-- Hamburger Menu Button -->
       <button id="mobile-menu-btn" class="p-2 -ml-2 rounded-lg hover:bg-gray-100 active:bg-gray-200 flex-shrink-0">
@@ -647,7 +780,7 @@
 
       <!-- GitHub link (far right) -->
       <div class="flex items-center gap-2 flex-shrink-0">
-        <a href="https://github.com/cypher2001/LabelForge" target="_blank" rel="noopener" class="p-1.5 text-gray-600 hover:text-gray-900 active:bg-gray-100 rounded-lg">
+        <a href="https://github.com/cypher2001/LabelForge" target="_blank" rel="noopener" class="lf-on-shell-link p-1.5 rounded-lg">
           <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
         </a>
       </div>
@@ -655,12 +788,12 @@
   </header>
 
   <!-- Desktop Top Bar -->
-  <header class="desktop-only bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex-shrink-0">
+  <header class="desktop-only lf-topbar flex-shrink-0">
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 sm:gap-4 flex-shrink-0">
         <div class="flex items-center gap-1 sm:gap-2">
-          <h1 class="lf-wordmark text-base sm:text-lg font-bold">LabelForge</h1>
-          <button id="info-btn" class="text-gray-400 hover:text-gray-600 transition-colors" title="About this project">
+          <h1 class="lf-wordmark">LabelForge</h1>
+          <button id="info-btn" class="lf-on-shell-link" title="About this project">
             <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           </button>
         </div>
@@ -720,6 +853,15 @@
         </div>
       </div>
 
+      <!-- Colorway: also in Print Settings, but worth reaching in one click -->
+      <div id="colorway-swatches" role="group" aria-label="Colorway">
+        <button type="button" data-way="ember" title="Ember" aria-label="Ember" aria-pressed="false" style="--swatch: #ea580c"></button>
+        <button type="button" data-way="ocean" title="Ocean" aria-label="Ocean" aria-pressed="false" style="--swatch: #0284c7"></button>
+        <button type="button" data-way="forest" title="Forest" aria-label="Forest" aria-pressed="false" style="--swatch: #059669"></button>
+        <button type="button" data-way="orchid" title="Orchid" aria-label="Orchid" aria-pressed="false" style="--swatch: #8b5cf6"></button>
+        <button type="button" data-way="graphite" title="Graphite" aria-label="Graphite" aria-pressed="false" style="--swatch: #64748b"></button>
+      </div>
+
       <div class="flex items-center gap-1.5 sm:gap-3">
         <!-- Connection -->
         <div class="flex items-center gap-1 sm:gap-2 text-sm">
@@ -746,8 +888,8 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
           </button>
           <button id="theme-toggle" class="p-1.5 sm:p-2 bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors" title="Switch between light and dark">
-            <svg id="theme-icon-dark" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
-            <svg id="theme-icon-light" class="w-4 h-4 sm:w-5 sm:h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg id="theme-icon-dark" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg id="theme-icon-light" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
           </button>
           <button id="print-settings-btn" class="p-1.5 sm:p-2 bg-gray-100 hover:bg-gray-200 text-gray-700 transition-colors" title="Print Settings">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -761,7 +903,7 @@
   </header>
 
   <!-- Toolbar (Desktop only) -->
-  <div class="desktop-only bg-white border-b border-gray-200 px-2 sm:px-4 py-2 flex-shrink-0">
+  <div class="desktop-only lf-toolbar lf-panel flex-shrink-0">
     <div class="flex items-center gap-2 flex-wrap">
       <div class="lf-group">
         <!-- Add Elements -->
@@ -940,6 +1082,10 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM13 5a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V5zM4 14a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1v-5zM13 14a1 1 0 011-1h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5z"/></svg>
           <span class="hidden sm:inline">Templates</span>
         </button>
+        <button id="new-btn" class="toolbar-btn" title="Start a new label">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span class="hidden sm:inline">New</span>
+        </button>
         <button id="save-btn" class="toolbar-btn" title="Save">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
           <span class="hidden sm:inline">Save</span>
@@ -974,7 +1120,7 @@
         </div>
       </div>
 
-      <div class="toolbar-divider hidden" id="template-toolbar-divider"></div>
+      <div class="hidden" id="template-toolbar-divider"></div>
 
       <!-- Template Manage Data (shows when template fields detected) -->
       <button id="template-toolbar-btn" class="hidden toolbar-btn bg-purple-50 text-purple-700 hover:bg-purple-100 border-purple-200" title="Manage Template Data">
@@ -1027,10 +1173,10 @@
   </div>
 
   <!-- Main Content -->
-  <main class="flex-1 flex overflow-hidden relative">
+  <main class="lf-main flex-1 flex overflow-hidden relative">
     <!-- Canvas Area -->
-    <div class="flex-1 flex items-center justify-center p-3 sm:p-6 overflow-auto relative">
-      <div id="canvas-container" class="rounded-lg shadow-inner transition-transform origin-center" style="touch-action: none;">
+    <div class="lf-stage lf-panel flex-1 flex items-center justify-center p-3 sm:p-6 overflow-auto relative">
+      <div id="canvas-container" class="transition-transform origin-center" style="touch-action: none;">
         <canvas id="preview-canvas" class="cursor-crosshair rounded-lg" style="touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;"></canvas>
       </div>
 
@@ -1044,7 +1190,7 @@
           <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color: var(--lf-accent)"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 13h6m-3-3v6m5 6H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
           <p class="text-sm font-semibold text-gray-900 mb-1">This label is empty</p>
           <p class="text-xs text-gray-500 mb-3 leading-snug">Add an element to start, or load a design you saved earlier.</p>
-          <div class="flex items-center justify-center gap-1.5">
+          <div class="flex flex-wrap items-center justify-center gap-1.5">
             <button id="empty-add-text" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">Text</button>
             <button id="empty-add-qr" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">QR</button>
             <button id="empty-add-barcode" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700">Barcode</button>
@@ -1088,7 +1234,7 @@
     </div>
 
     <!-- Template Panel (shown when template button clicked) -->
-    <aside id="template-panel" class="hidden fixed md:relative inset-y-0 right-0 w-72 sm:w-64 bg-purple-50 border-l border-purple-200 flex-shrink-0 flex flex-col z-50 shadow-xl md:shadow-none">
+    <aside id="template-panel" class="lf-panel hidden fixed md:relative inset-y-0 right-0 w-72 sm:w-64 bg-purple-50 flex-shrink-0 flex flex-col z-50 shadow-xl md:shadow-none">
       <!-- Header -->
       <div class="p-4 border-b border-purple-200 flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -1154,7 +1300,7 @@
     <div id="props-backdrop"></div>
 
     <!-- Properties Panel -->
-    <aside id="props-panel" class="fixed md:relative inset-y-0 right-0 w-72 sm:w-64 bg-white border-l border-gray-200 p-4 overflow-y-auto flex-shrink-0 z-50 transform translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shadow-xl md:shadow-none">
+    <aside id="props-panel" class="lf-panel fixed md:relative inset-y-0 right-0 w-72 sm:w-64 p-4 overflow-y-auto flex-shrink-0 z-50 transform translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out shadow-xl md:shadow-none">
       <!-- Mobile Close Button -->
       <button id="props-close" class="md:hidden absolute top-3 right-3 p-1 text-gray-400 hover:text-gray-600">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -1553,19 +1699,21 @@
   </main>
 
   <!-- Status Bar -->
-  <footer class="bg-white border-t border-gray-200 px-2 sm:px-4 py-1.5 sm:py-2 flex-shrink-0">
-    <div class="flex items-center justify-between text-xs text-gray-400">
+  <footer class="lf-on-shell px-2 sm:px-4 py-1.5 sm:py-2 flex-shrink-0">
+    <div class="flex items-center justify-between text-xs">
       <span id="status-message" class="truncate flex-1 mr-2">Ready</span>
       <div class="flex items-center gap-2 sm:gap-4 flex-shrink-0">
+        <span id="draft-status" class="hidden"></span>
+        <span class="opacity-50 hidden sm:inline">|</span>
         <span id="print-size" class="hidden sm:inline">40 x 30 mm</span>
-        <span class="text-gray-300 hidden sm:inline">|</span>
-        <a href="https://github.com/cypher2001/LabelForge" target="_blank" rel="noopener" class="hover:text-gray-600 transition-colors flex items-center gap-1">
+        <span class="opacity-50 hidden sm:inline">|</span>
+        <a href="https://github.com/cypher2001/LabelForge" target="_blank" rel="noopener" class="lf-on-shell-link flex items-center gap-1">
           <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
           <span class="hidden sm:inline">GitHub</span>
         </a>
-        <span class="text-gray-300 hidden sm:inline">|</span>
-        <a href="https://ko-fi.com/hackerhomelab" target="_blank" rel="noopener" class="hidden sm:inline-flex items-center gap-1 hover:text-pink-600 transition-colors">
-          <svg class="w-3 h-3 text-pink-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <span class="opacity-50 hidden sm:inline">|</span>
+        <a href="https://ko-fi.com/hackerhomelab" target="_blank" rel="noopener" class="hidden sm:inline-flex items-center gap-1 lf-on-shell-link">
+          <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
           Donate
         </a>
       </div>
@@ -1924,7 +2072,7 @@
   <div id="info-dialog" class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl shadow-2xl w-[600px] max-w-full overflow-hidden">
       <!-- Header -->
-      <div class="bg-gradient-to-r from-blue-600 to-blue-700 px-5 py-4 text-white relative">
+      <div class="lf-shell px-5 py-4 text-white relative">
         <button id="info-close" class="absolute top-3 right-3 text-white/80 hover:text-white transition-colors">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
@@ -1934,7 +2082,7 @@
           </div>
           <div>
             <h3 class="text-lg font-bold">LabelForge</h3>
-            <p class="text-blue-100 text-xs">Free Label Designer for Phomemo Printers</p>
+            <p class="text-white text-xs">Free Label Designer for Phomemo Printers</p>
           </div>
         </div>
       </div>
@@ -1944,8 +2092,8 @@
         <!-- Quick Start Steps -->
         <div class="space-y-3">
           <div class="flex items-start gap-3">
-            <div class="w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-              <span class="text-white text-xs font-bold">1</span>
+            <div class="w-7 h-7 lf-primary rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span class="text-xs font-bold">1</span>
             </div>
             <div>
               <h4 class="font-semibold text-gray-900 text-sm">Connect</h4>
@@ -1953,8 +2101,8 @@
             </div>
           </div>
           <div class="flex items-start gap-3">
-            <div class="w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-              <span class="text-white text-xs font-bold">2</span>
+            <div class="w-7 h-7 lf-primary rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span class="text-xs font-bold">2</span>
             </div>
             <div>
               <h4 class="font-semibold text-gray-900 text-sm">Design</h4>
@@ -1962,8 +2110,8 @@
             </div>
           </div>
           <div class="flex items-start gap-3">
-            <div class="w-7 h-7 bg-blue-500 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-              <span class="text-white text-xs font-bold">3</span>
+            <div class="w-7 h-7 lf-primary rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
+              <span class="text-xs font-bold">3</span>
             </div>
             <div>
               <h4 class="font-semibold text-gray-900 text-sm">Print</h4>
@@ -1973,7 +2121,7 @@
         </div>
 
         <!-- CTA Buttons -->
-        <button id="info-get-started" class="w-full px-4 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-semibold">
+        <button id="info-get-started" class="lf-primary w-full px-4 py-2.5 rounded-lg text-sm font-semibold">
           Get Started
         </button>
         <a href="docs/manual.html" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 w-full px-4 py-2 bg-blue-50 text-blue-700 rounded-lg border border-blue-200 hover:bg-blue-100 transition-colors text-sm font-medium">
@@ -2487,6 +2635,12 @@
 
         <!-- Actions -->
         <div class="space-y-1">
+          <button id="mobile-new-btn" class="w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            New Label
+          </button>
           <button id="mobile-save-btn" class="w-full px-3 py-2.5 text-left text-sm hover:bg-gray-100 active:bg-gray-200 rounded-lg flex items-center gap-3">
             <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
@@ -2662,7 +2816,7 @@
     pdfjsModule.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
     window.pdfjsLib = pdfjsModule;
   </script>
-  <script type="module" src="app.js?v=172"></script>
+  <script type="module" src="app.js?v=173"></script>
   <script>
     // Show body once styles are ready
     requestAnimationFrame(() => {
