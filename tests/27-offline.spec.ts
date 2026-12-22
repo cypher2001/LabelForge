@@ -25,6 +25,9 @@ test.describe('Offline', () => {
     };
     follow(html.match(/src="(app\.js\?v=\d+)"/)![1]);
     for (const m of html.matchAll(/["'](?:\.\/)?(vendor\/[^"']+)["']/g)) wanted.add(m[1]);
+    // The PDF reader fetches its decoders by name, from the folder it is in
+    const pdf = path.posix.dirname(html.match(/workerSrc = '([^']+)'/)![1]);
+    for (const f of fs.readdirSync(path.join(WEB, pdf))) if (f.endsWith('.wasm')) wanted.add(`${pdf}/${f}`);
 
     const listed = precache();
     expect(listed.filter(f => !f.startsWith('vendor/fonts/') && !/^(manifest|icons\/)/.test(f)).sort())

@@ -1750,9 +1750,10 @@ export class CanvasRenderer {
 
       reader.onload = async (e) => {
         try {
-          // isEvalSupported off: this pdf.js can otherwise be made to run code
-          // hidden in a PDF's fonts (CVE-2024-4367)
-          const pdf = await window.pdfjsLib.getDocument({ data: e.target.result, isEvalSupported: false }).promise;
+          const { getDocument, GlobalWorkerOptions } = window.pdfjsLib;
+          // The decoders some scanned PDFs need sit next to the worker
+          const wasmUrl = new URL('.', new URL(GlobalWorkerOptions.workerSrc, document.baseURI)).href;
+          const pdf = await getDocument({ data: e.target.result, wasmUrl }).promise;
           const page = await pdf.getPage(1);
 
           // Render at 2x scale for quality (PDF default is 72 DPI, so 2x ≈ 144 DPI)

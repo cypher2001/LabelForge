@@ -13,9 +13,9 @@ const PAGE = './';
 const PRINTERS = 'printers.json';
 
 const PRECACHE = [
-  'app.js?v=179',
+  'app.js?v=180',
   'ble.js?v=105',
-  'canvas.js?v=122',
+  'canvas.js?v=123',
   'constants.js?v=106',
   'draft.js?v=1',
   'elements.js?v=102',
@@ -39,9 +39,12 @@ const PRECACHE = [
   'vendor/tailwind-3.4.17.js',
   'vendor/jsbarcode-3.11.5.js',
   'vendor/qrcode-1.5.1.js',
-  'vendor/jspdf-2.5.1.js',
-  'vendor/pdf-4.0.379.min.mjs',
-  'vendor/pdf-4.0.379.worker.min.mjs',
+  'vendor/jspdf-4.2.1.js',
+  'vendor/pdf-6.5.438/pdf.min.mjs',
+  'vendor/pdf-6.5.438/pdf.worker.min.mjs',
+  'vendor/pdf-6.5.438/jbig2.wasm',
+  'vendor/pdf-6.5.438/openjpeg.wasm',
+  'vendor/pdf-6.5.438/qcms_bg.wasm',
   // Western European alphabets. The others are kept once they have been used
   'vendor/fonts/inter_v21_UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2',
   'vendor/fonts/inter_v21_UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2',

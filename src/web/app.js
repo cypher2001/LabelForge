@@ -4,7 +4,7 @@
  * v116
  */
 
-import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=122';
+import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=123';
 import { STARTERS, getStarter } from './starters.js?v=2';
 import { BLETransport } from './ble.js?v=105';
 import { saveDraft, loadDraft } from './draft.js?v=1';
