@@ -10,7 +10,7 @@ import { BLETransport } from './ble.js?v=105';
 import { saveDraft, loadDraft } from './draft.js?v=1';
 import { createRun, isResumable, recordCopy, finishRecords, moveTo, syncRun, compareToRun, serializeRun, restoreRun } from './print-run.js?v=1';
 import { USBTransport } from './usb.js?v=102';
-import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=132';
+import { print, printDensityTest, isDSeriesPrinter, isP12Printer, isA30Printer, isTapePrinter, isPM241Printer, isTSPLPrinter, isM102Printer, isRotatedPrinter, getPrinterWidthBytes, getPrinterDpi, getPrinterAlignment, getPrinterDescription, isDeviceRecognized, getMatchedPattern, loadPrinterDefinitions, getAllPrinterDefinitions, getPrinterDefinition, getCustomPrinterDefinitions, saveCustomPrinterDefinition, deleteCustomPrinterDefinition, isBuiltinPrinter, resetBuiltinPrinter, getAvailableProtocols, getAvailableLabelPresets, getDetectedDefinition } from './printer.js?v=135';
 import {
   createTextElement,
   createImageElement,
@@ -730,7 +730,7 @@ function updatePrinterInfoUI(deviceName, printerModel) {
   $('#pi-device-name').textContent = deviceName || '--';
   $('#pi-model').textContent = getMatchedPattern(deviceName) || effectiveModel || 'Unknown';
   // P12 uses M-series protocol but prints rotated like D-series
-  $('#pi-protocol').textContent = isP12 ? 'P12 (rotated, M-series)' : isDSeries ? 'D-series (rotated)' : 'M-series (ESC/POS)';
+  $('#pi-protocol').textContent = isP12 ? 'P12 (rotated, M-series)' : isDSeries ? 'D-series (rotated)' : isM102Printer(deviceName, effectiveModel) ? 'M102 (Print Master)' : 'M-series (ESC/POS)';
   $('#pi-width').textContent = isDSeries ? 'Variable' : `${width * 8}px (${Math.round(width * 8 / 8)}mm)`;
 
   // Update summary in button
@@ -6275,8 +6275,10 @@ async function connectToPrinter(event) {
     // Update printer info UI
     updatePrinterInfoUI(deviceName, effectiveModel);
 
-    // Set up printer info callback and query status (BLE only)
-    if (isBLE && state.transport.onPrinterInfo !== undefined) {
+    // Set up printer info callback and query status (BLE only).
+    // M102/Q485-class firmware answers these with 01 01 instead of 1A status
+    // frames, so the queries add noise without providing useful information.
+    if (isBLE && state.transport.onPrinterInfo !== undefined && !isM102Printer(deviceName, effectiveModel)) {
       state.transport.onPrinterInfo = updatePrinterInfoFromQuery;
 
       // Query printer info after a short delay
