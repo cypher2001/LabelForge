@@ -3281,6 +3281,8 @@ function showFeedbackStep(step) {
   $('#feedback-no').classList.toggle('hidden', step !== 'ask');
   $('#feedback-position').classList.toggle('hidden', step !== 'no');
   $('#feedback-report').classList.toggle('hidden', step === 'ask');
+  // Only after a good print: nobody wants to be asked for money after a bad one
+  $('#feedback-donate').classList.toggle('hidden', step !== 'yes');
   if (step !== 'ask') {
     $('#feedback-report').href = printReportUrl(step === 'yes');
     rememberAnswer(feedbackModel, step);

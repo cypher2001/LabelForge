@@ -4,6 +4,8 @@ A free, browser-based label designer for Phomemo thermal printers. No drivers ne
 
 **Try it now: [labelforge2.vercel.app](https://labelforge2.vercel.app)**
 
+[![Support LabelForge on Ko-fi](https://img.shields.io/badge/Support%20LabelForge-Ko--fi-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/hackerhomelab)
+
 <p>
   <img src="screenshot.png" alt="LabelForge designing an asset tag" width="620" />
   <img src="screenshot-mobile.png" alt="LabelForge on mobile" width="180" />

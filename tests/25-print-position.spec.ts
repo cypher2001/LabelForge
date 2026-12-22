@@ -131,7 +131,10 @@ test.describe('Did it print OK?', () => {
     await expect(page.locator('#feedback-card')).toBeVisible({ timeout: 20_000 });
     const soFar = (await printedLabels(page)).length;
 
+    await expect(page.locator('#feedback-donate')).toBeHidden();
     await page.click('#feedback-yes');
+    await expect(page.locator('#feedback-donate')).toBeVisible();
+    await expect(page.locator('#feedback-donate')).toHaveAttribute('href', 'https://ko-fi.com/hackerhomelab');
     const url = new URL((await page.locator('#feedback-report').getAttribute('href'))!);
     expect(url.origin + url.pathname).toBe('https://github.com/cypher2001/LabelForge/issues/new');
     const report = url.searchParams.get('title') + '\n' + url.searchParams.get('body');
@@ -155,10 +158,20 @@ test.describe('Did it print OK?', () => {
     await page.click('#add-qr');
     await page.click('#print-btn');
     await page.click('#feedback-no', { timeout: 20_000 });
+    await expect(page.locator('#feedback-donate')).toBeHidden();
     expect(decodeURIComponent((await page.locator('#feedback-report').getAttribute('href'))!)).toContain('problem');
     await page.click('#feedback-position');
     await expect(page.locator('#print-position-test')).toBeInViewport();
     await expect(page.locator('#feedback-card')).toBeHidden();
+  });
+
+  test('the phone menu has a donate link', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await page.click('#mobile-menu-btn');
+    await page.locator('#mobile-donate').scrollIntoViewIfNeeded();
+    await expect(page.locator('#mobile-donate')).toBeInViewport();
+    await expect(page.locator('#mobile-donate')).toHaveAttribute('href', 'https://ko-fi.com/hackerhomelab');
   });
 
   test('a print that failed is not asked about', async ({ page }) => {
