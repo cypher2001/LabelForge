@@ -1603,6 +1603,7 @@
             <select id="prop-barcode-format" class="w-full px-1.5 py-1 text-xs border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-blue-400">
               <option value="CODE128">CODE128</option>
               <option value="EAN13">EAN-13</option>
+              <option value="UPC">UPC-A</option>
               <option value="CODE39">CODE39</option>
             </select>
           </div>
@@ -2851,7 +2852,7 @@
     pdfjsModule.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/pdf.worker.min.mjs';
     window.pdfjsLib = pdfjsModule;
   </script>
-  <script type="module" src="app.js?v=174"></script>
+  <script type="module" src="app.js?v=175"></script>
   <script>
     // Show body once styles are ready
     requestAnimationFrame(() => {

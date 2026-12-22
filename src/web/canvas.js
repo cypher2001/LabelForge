@@ -5,6 +5,8 @@
 
 import { drawHandles, drawGroupHandles } from './handles.js?v=101';
 import { logError, ErrorLevel } from './utils/errors.js?v=101';
+import { upcCheckDigit } from './utils/validation.js?v=103';
+import { BARCODE_FORMATS } from './constants.js?v=106';
 
 // Pixels per mm (203 DPI ≈ 8 px/mm)
 const PX_PER_MM = 8;
@@ -1221,6 +1223,10 @@ export class CanvasRenderer {
     const showText = element.showText !== false;
     const textFontSize = element.textFontSize || 12;
     const textBold = element.textBold || false;
+    // An 11-digit UPC-A gets its check digit in the bars, so print it below too
+    const readout = barcodeFormat === 'UPC' && /^\d{11}$/.test(barcodeData)
+      ? barcodeData + upcCheckDigit(barcodeData)
+      : barcodeData;
 
     // Cache canvas at 3× element size; final blit uses nearest-neighbor
     // at a clean 1:3 ratio so bars stay crisp at print resolution.
@@ -1265,8 +1271,11 @@ export class CanvasRenderer {
         const barcodeHeightScaled = Math.max(1, renderHeight - textHeightScaled);
 
         // Generate at the chosen integer module width; margin=0 since we center manually.
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        JsBarcode(svg, barcodeData, {
+        // Straight to a canvas, because it has to be ready now: a batch renders
+        // each label once and sends it, and anything that arrives later has
+        // missed its label.
+        const bars = document.createElement('canvas');
+        JsBarcode(bars, barcodeData, {
           format: barcodeFormat || 'CODE128',
           width: barWidthCache,
           height: Math.round(barcodeHeightScaled * 0.85),
@@ -1274,73 +1283,56 @@ export class CanvasRenderer {
           margin: 0,
         });
 
-        const svgData = new XMLSerializer().serializeToString(svg);
-        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(svgBlob);
+        cachedCanvas = document.createElement('canvas');
+        cachedCanvas.width = renderWidth;
+        cachedCanvas.height = renderHeight;
+        const tempCtx = cachedCanvas.getContext('2d');
+        tempCtx.imageSmoothingEnabled = false;
 
-        const tempImg = new Image();
-        tempImg.onload = () => {
-          cachedCanvas = document.createElement('canvas');
-          cachedCanvas.width = renderWidth;
-          cachedCanvas.height = renderHeight;
-          const tempCtx = cachedCanvas.getContext('2d');
-          tempCtx.imageSmoothingEnabled = false;
+        // Clip + white background
+        tempCtx.beginPath();
+        tempCtx.rect(0, 0, renderWidth, renderHeight);
+        tempCtx.clip();
+        tempCtx.fillStyle = 'white';
+        tempCtx.fillRect(0, 0, renderWidth, renderHeight);
 
-          // Clip + white background
-          tempCtx.beginPath();
-          tempCtx.rect(0, 0, renderWidth, renderHeight);
-          tempCtx.clip();
-          tempCtx.fillStyle = 'white';
-          tempCtx.fillRect(0, 0, renderWidth, renderHeight);
+        const textSpace = showText ? renderFontSize + (6 * renderScale) : 0;
+        const availableHeight = Math.max(1, renderHeight - textSpace);
 
-          const textSpace = showText ? renderFontSize + (6 * renderScale) : 0;
-          const availableHeight = Math.max(1, renderHeight - textSpace);
+        // Draw at natural width to keep integer-pixel bars.
+        // If the natural width exceeds the cache, the bars are clipped — we surface
+        // this with a "too small" indicator so the user can resize the element.
+        const drawW = bars.width;
+        let drawH = bars.height;
+        if (drawH > availableHeight) drawH = availableHeight;
+        // Snap horizontal offset to a multiple of renderScale so the 1:3 blit
+        // samples consistent pixels across bars.
+        const rawDx = Math.floor((renderWidth - drawW) / 2);
+        const dx = Math.floor(rawDx / renderScale) * renderScale;
+        const dy = 2 * renderScale;
 
-          // Draw at natural width to keep integer-pixel bars.
-          // If the natural width exceeds the cache, the bars are clipped — we surface
-          // this with a "too small" indicator so the user can resize the element.
-          const drawW = tempImg.width;
-          let drawH = tempImg.height;
-          if (drawH > availableHeight) drawH = availableHeight;
-          // Snap horizontal offset to a multiple of renderScale so the 1:3 blit
-          // samples consistent pixels across bars.
-          const rawDx = Math.floor((renderWidth - drawW) / 2);
-          const dx = Math.floor(rawDx / renderScale) * renderScale;
-          const dy = 2 * renderScale;
+        tempCtx.drawImage(bars, dx, dy, drawW, drawH);
 
-          tempCtx.drawImage(tempImg, dx, dy, drawW, drawH);
-
-          if (showText) {
-            const textY = dy + drawH + (2 * renderScale);
-            if (textY < renderHeight) {
-              tempCtx.fillStyle = 'black';
-              tempCtx.font = `${textBold ? 'bold ' : ''}${renderFontSize}px monospace`;
-              tempCtx.textAlign = 'center';
-              tempCtx.textBaseline = 'top';
-              tempCtx.fillText(barcodeData, renderWidth / 2, textY);
-            }
+        if (showText) {
+          const textY = dy + drawH + (2 * renderScale);
+          if (textY < renderHeight) {
+            tempCtx.fillStyle = 'black';
+            tempCtx.font = `${textBold ? 'bold ' : ''}${renderFontSize}px monospace`;
+            tempCtx.textAlign = 'center';
+            tempCtx.textBaseline = 'top';
+            tempCtx.fillText(readout, renderWidth / 2, textY);
           }
+        }
 
-          if (tooSmall) {
-            // Red strip along the bottom flags that bars dropped below 1 px at print
-            // resolution — barcode will not scan. User needs to widen the element.
-            const stripH = Math.max(1, Math.round(renderScale));
-            tempCtx.fillStyle = '#ff0000';
-            tempCtx.fillRect(0, renderHeight - stripH, renderWidth, stripH);
-          }
+        if (tooSmall) {
+          // Red strip along the bottom flags that bars dropped below 1 px at print
+          // resolution — barcode will not scan. User needs to widen the element.
+          const stripH = Math.max(1, Math.round(renderScale));
+          tempCtx.fillStyle = '#ff0000';
+          tempCtx.fillRect(0, renderHeight - stripH, renderWidth, stripH);
+        }
 
-          this._addToRenderCache(cacheKey, cachedCanvas);
-          URL.revokeObjectURL(url);
-
-          if (this.onAsyncLoad) {
-            this.onAsyncLoad();
-          }
-        };
-        tempImg.onerror = () => {
-          URL.revokeObjectURL(url);
-          logError('Barcode image load error', 'renderBarcode', ErrorLevel.WARNING);
-        };
-        tempImg.src = url;
+        this._addToRenderCache(cacheKey, cachedCanvas);
       } catch (e) {
         logError(e, 'renderBarcode');
       }
@@ -1357,7 +1349,10 @@ export class CanvasRenderer {
       this.ctx.font = '12px sans-serif';
       this.ctx.textAlign = 'center';
       this.ctx.textBaseline = 'middle';
-      this.ctx.fillText('Loading...', 0, 0);
+      // A field has no digits yet, which is not a mistake
+      const label = BARCODE_FORMATS.find(f => f.value === (barcodeFormat || 'CODE128'))?.label || 'barcode';
+      const message = /\{\{|\[\[/.test(barcodeData) ? barcodeData : `Not a valid ${label}`;
+      this.ctx.fillText(message, 0, 0, width);
     }
   }
 

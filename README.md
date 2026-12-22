@@ -33,7 +33,7 @@ A full walkthrough with screenshots lives in the [user manual](docs/manual.md), 
 
 ## Features
 
-**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code 128, EAN-13 and Code 39, plus UPC-A in the mobile editor), QR codes, and shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills.
+**Design Elements** - Text (multiple fonts including local system fonts, sizes, styles, alignment, background colors), images with scale/aspect lock, barcodes (Code 128, EAN-13, UPC-A and Code 39), QR codes, and shapes (rectangle, ellipse, triangle, line) with solid, dithered grayscale, and stroke fills.
 
 **Editing** - Drag to move, corner/edge resize handles, rotation. Multi-select (Shift+click on the canvas or in the Elements list), grouping (Ctrl/Cmd+G), undo/redo, keyboard nudge, layer ordering, copy and paste, including images from the clipboard (Ctrl/Cmd+C, Ctrl/Cmd+V).
 
@@ -263,7 +263,7 @@ LabelForge keeps the original's printer support and design tools, and adds produ
 - **Rebuilt toolbar and empty state** - labelled clusters instead of one flat row of eighteen buttons, and a blank label that offers a starting point
 - **CSV export and per-label copies** added to the existing template and batch printing
 - **Honest mobile scope** - the original claimed complete parity; grouping and align are desktop-only and now say so
-- **Tests grown from 6 spec files to 22**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
+- **Tests grown from 6 spec files to 23**, including an enforced module cache-buster check that catches the stale-import failure which otherwise kills the whole app on reload
 - **An actual licence** - MIT, plus a NOTICE recording what this derives from
 
 ## Acknowledgements

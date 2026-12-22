@@ -4,7 +4,7 @@
  * v116
  */
 
-import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=119';
+import { CanvasRenderer, PX_PER_MM } from './canvas.js?v=120';
 import { STARTERS, getStarter } from './starters.js?v=1';
 import { BLETransport } from './ble.js?v=105';
 import { saveDraft, loadDraft } from './draft.js?v=1';
@@ -117,7 +117,7 @@ import {
   bindPositionInputs,
   bindAlignButtons,
   createBindingContext,
-} from './utils/bindings.js?v=101';
+} from './utils/bindings.js?v=102';
 import {
   configureErrorHandlers,
   safeAsync,
@@ -151,7 +151,7 @@ import {
   validateCSVFile,
   validateJSONFile,
   validatePosition,
-} from './utils/validation.js?v=102';
+} from './utils/validation.js?v=103';
 
 // DOM helpers
 const $ = (sel) => document.querySelector(sel);
@@ -7826,7 +7826,7 @@ function populateMobileProps() {
         <select id="mobile-prop-format" class="prop-input">
           <option value="CODE128" ${(selected.format || selected.barcodeFormat) === 'CODE128' ? 'selected' : ''}>Code 128</option>
           <option value="EAN13" ${(selected.format || selected.barcodeFormat) === 'EAN13' ? 'selected' : ''}>EAN-13</option>
-          <option value="UPC" ${(selected.format || selected.barcodeFormat) === 'UPC' ? 'selected' : ''}>UPC</option>
+          <option value="UPC" ${(selected.format || selected.barcodeFormat) === 'UPC' ? 'selected' : ''}>UPC-A</option>
           <option value="CODE39" ${(selected.format || selected.barcodeFormat) === 'CODE39' ? 'selected' : ''}>Code 39</option>
         </select>
       </div>

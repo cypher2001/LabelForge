@@ -206,3 +206,63 @@ test.describe('300 DPI printers', () => {
     for (const label of others) expect(label).toEqual(single);
   });
 });
+
+test.describe('Codes in a batch', () => {
+  // A batch renders each label once and sends it straight away. Barcodes used
+  // to be ready only afterwards, so a "Loading..." box was printed instead
+  test('barcodes and QR codes are complete the first time they are drawn', async ({ page }) => {
+    await open(page);
+    const result = await page.evaluate(async () => {
+      const src = performance.getEntriesByType('resource').map(r => r.name).find(n => /\/canvas\.js/.test(n))!;
+      const { CanvasRenderer } = await import(src);
+      const renderer = new CanvasRenderer(document.createElement('canvas'));
+      renderer.setDimensions(60, 30);
+      const base = { x: 10, y: 10, rotation: 0, showText: true };
+      const elements = [
+        ...[['CODE128', 'SN-1'], ['EAN13', '5901234123457'], ['CODE39', 'SN-1'], ['UPC', '03600029145']]
+          .map(([barcodeFormat, barcodeData]) =>
+            ({ ...base, id: barcodeFormat, type: 'barcode', width: 440, height: 120, barcodeFormat, barcodeData })),
+        { ...base, id: 'QR', type: 'qr', width: 200, height: 200, qrData: 'SN-1' },
+      ];
+      const print = (e: any) => Array.from(renderer.getRasterData([e], 72, 203, 'threshold').data as Uint8Array);
+      const out: Record<string, any> = {};
+      for (const e of elements) {
+        const first = print(e);
+        await new Promise(r => setTimeout(r, 250));
+        out[e.id] = { settled: first.join() === print(e).join(), inked: first.filter(Boolean).length > 500 };
+      }
+      return out;
+    });
+    for (const [code, r] of Object.entries(result)) expect(r, code).toEqual({ settled: true, inked: true });
+  });
+
+  test('every label in a run carries its own barcode', async ({ page }) => {
+    await installFakePrinter(page);
+    await page.addInitScript(() => {
+      const log: string[] = (window as any).__text = [];
+      const original = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text: string, ...rest: any[]) {
+        log.push(String(text));
+        return (original as any).call(this, text, ...rest);
+      };
+    });
+    await open(page);
+    await page.click('#add-barcode');
+    await page.fill('#prop-barcode-data', '{{SN}}');
+    await page.locator('#prop-barcode-data').blur();
+    await page.click('#template-toolbar-btn');
+    await page.click('#template-manage-data');
+    await page.click('#template-generate-series');
+    await page.fill('#series-count', '3');
+    await page.locator('.series-field .series-prefix').fill('SN-');
+    await page.click('#series-generate');
+    await page.click('#template-data-close');
+    await page.evaluate(() => { (window as any).__text.length = 0; });
+
+    await printAll(page);
+    await expect.poll(() => count(page), { timeout: 20_000 }).toBe(3);
+    const text = await page.evaluate(() => (window as any).__text as string[]);
+    expect(text).toEqual(expect.arrayContaining(['SN-1', 'SN-2', 'SN-3']));
+    expect(text).not.toContain('Loading...');
+  });
+});

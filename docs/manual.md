@@ -121,7 +121,9 @@ Change the text content in the textarea and adjust styling with the buttons and 
 
 ### Barcode Properties
 
-Set the barcode data and format (Code 128, EAN-13, or Code 39; the mobile editor also offers UPC-A). You can toggle the text display below the barcode.
+Set the barcode data and format (Code 128, EAN-13, UPC-A, or Code 39). You can toggle the text display below the barcode.
+
+EAN-13 and UPC-A numbers end in a check digit. For UPC-A you can type 11 digits and LabelForge adds the last one, or type all 12. If the number is not valid for the format, the barcode is replaced by a message saying so.
 
 ![Barcode properties](screenshots/03-element-properties/03-barcode-properties-panel.png)
 

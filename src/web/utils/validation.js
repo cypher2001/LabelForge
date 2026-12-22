@@ -165,6 +165,11 @@ export function validateBarcodeData(data, format = 'CODE128') {
     return { valid: false, error: 'Barcode data cannot be empty', sanitized: '' };
   }
 
+  // The value that will be encoded is not known until the field is filled in
+  if (/\{\{.+?\}\}|\[\[.+?\]\]/.test(trimmed)) {
+    return { valid: true, sanitized: trimmed };
+  }
+
   const maxLength = BARCODE.MAX_LENGTH[format] || BARCODE.MAX_LENGTH.CODE128;
   const pattern = BARCODE.PATTERNS[format] || BARCODE.PATTERNS.CODE128;
 
@@ -179,7 +184,7 @@ export function validateBarcodeData(data, format = 'CODE128') {
   if (!pattern.test(trimmed)) {
     const formatErrors = {
       EAN13: 'EAN-13 requires exactly 13 digits',
-      UPC: 'UPC requires exactly 12 digits',
+      UPC: 'UPC-A needs 12 digits, or 11 without the check digit',
       CODE39: 'Code 39 only allows A-Z, 0-9, and -. $/+%',
       CODE128: 'Code 128 only allows ASCII characters',
     };
@@ -201,11 +206,11 @@ export function validateBarcodeData(data, format = 'CODE128') {
     }
   }
   if (format === 'UPC') {
-    if (trimmed.length !== 12) {
-      return { valid: false, error: 'UPC requires exactly 12 digits', sanitized: trimmed };
+    if (trimmed.length !== 11 && trimmed.length !== 12) {
+      return { valid: false, error: 'UPC-A needs 12 digits, or 11 without the check digit', sanitized: trimmed };
     }
-    // Validate UPC-A check digit
-    if (!validateUPCCheckDigit(trimmed)) {
+    // With 11 digits the check digit is worked out when the barcode is drawn
+    if (trimmed.length === 12 && !validateUPCCheckDigit(trimmed)) {
       return { valid: false, error: 'Invalid UPC-A check digit', sanitized: trimmed };
     }
   }
@@ -235,14 +240,21 @@ function validateEAN13CheckDigit(code) {
  * @returns {boolean} True if check digit is valid
  */
 function validateUPCCheckDigit(code) {
-  if (code.length !== 12) return false;
+  return code.length === 12 && upcCheckDigit(code) === parseInt(code[11], 10);
+}
+
+/**
+ * Work out the UPC-A check digit
+ * @param {string} code - At least the first 11 digits
+ * @returns {number} The twelfth digit
+ */
+export function upcCheckDigit(code) {
   let sum = 0;
   for (let i = 0; i < 11; i++) {
     const digit = parseInt(code[i], 10);
     sum += digit * (i % 2 === 0 ? 3 : 1);
   }
-  const checkDigit = (10 - (sum % 10)) % 10;
-  return checkDigit === parseInt(code[11], 10);
+  return (10 - (sum % 10)) % 10;
 }
 
 /**
